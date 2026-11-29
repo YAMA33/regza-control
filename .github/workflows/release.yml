@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p pkg dist
-          cp "target/${{ matrix.target }}/release/regza_control" regza_config.yaml README.md LICENSE pkg/
+          cp "target/${{ matrix.target }}/release/regza_control" regza_config.yaml README.md README.ja.md LICENSE pkg/
           tar -czf "dist/regza_control-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" -C pkg .
 
       - name: Package Windows archive
@@ -98,7 +98,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path pkg, dist | Out-Null
-          Copy-Item "target\${{ matrix.target }}\release\regza_control.exe", regza_config.yaml, README.md, LICENSE -Destination pkg\
+          Copy-Item "target\${{ matrix.target }}\release\regza_control.exe", regza_config.yaml, README.md, README.ja.md, LICENSE -Destination pkg\
           Compress-Archive -Path pkg\* -DestinationPath "dist\regza_control-$env:GITHUB_REF_NAME-${{ matrix.target }}.zip"
 
       - name: Upload build artifact
