@@ -2,6 +2,8 @@
 
 [English](README.md) | **日本語**
 
+![regza-control - Smart TV Control](top_image.jpeg)
+
 REGZA テレビ（HTTPS / ポート 4430・HTTP Digest 認証）とペアリングし、リモコンキー送信や API 照会を行う Rust 製単一バイナリ CLI ツールです。
 
 ## 必要環境

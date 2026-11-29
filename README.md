@@ -2,6 +2,8 @@
 
 **English** | [日本語](README.ja.md)
 
+![regza-control - Smart TV Control](top_image.jpeg)
+
 A single-binary Rust CLI tool for pairing with REGZA TVs (HTTPS / port 4430 with HTTP Digest authentication), sending remote control keys, and querying device APIs.
 
 ## Prerequisites
