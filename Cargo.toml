@@ -1,0 +1,32 @@
+[package]
+name = "regza_control"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "CLI tool to pair with and control a REGZA TV over HTTPS"
+
+[[bin]]
+name = "regza_control"
+path = "src/main.rs"
+
+[dependencies]
+aes = "0.8"
+anyhow = "1"
+cbc = { version = "0.1", features = ["alloc"] }
+clap = { version = "4", features = ["derive"] }
+ctrlc = "3"
+digest_auth = "0.3"
+hex = "0.4"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "native-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+sha1 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

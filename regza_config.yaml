@@ -1,0 +1,109 @@
+key_map:
+  # Power and timers
+  power:         "40BF12"  # Power toggle (switches between ON and OFF)
+  power_on:      "40BF7E"  # Discrete power ON (requires standby configuration)
+  power_off:     "40BF7F"  # Discrete power OFF
+
+  # Inputs and broadcasts
+  input:         "40BF0F"  # Switch input (opens/cycles the input selection menu)
+  hdmi1:         "40BE37"  # Directly select HDMI 1
+  hdmi2:         "40BE38"  # Directly select HDMI 2
+  hdmi3:         "40BE39"  # Directly select HDMI 3
+  hdmi4:         "40BE3A"  # Directly select HDMI 4
+  dttv:          "40BF7A"  # Digital terrestrial TV
+  bs:            "40BF7C"  # BS digital broadcasting
+  cs:            "40BF7D"  # CS digital broadcasting
+  bs4k:          "40BE7C"  # BS 4K broadcasting
+  bscs:          "40BE7D"  # BS/CS broadcasting
+  ch_no:         "40BF60"  # Channel number entry
+  ch_switch:     "40BF33"  # Switch channel
+
+  # Basic controls, volume, and channels
+  vol_up:        "40BF1A"  # Volume up
+  vol_up_alt:    "40BF22"  # Volume up (alternate code)
+  vol_down:      "40BF1E"  # Volume down
+  mute:          "40BF10"  # Mute
+  audio:         "40BF13"  # Audio mode switch (bilingual, stereo, etc.)
+  clear_audio:   "40BE46"  # Clear voice
+  ch_up:         "40BF1B"  # Next channel
+  ch_down:       "40BF1F"  # Previous channel
+
+  # Navigation
+  up:            "40BF3E"  # Up (move cursor up)
+  down:          "40BF3F"  # Down (move cursor down)
+  left:          "40BF5F"  # Left (move cursor left)
+  right:         "40BF5B"  # Right (move cursor right)
+  ok:            "40BF3D"  # Confirm / OK
+  back:          "40BF3B"  # Back (return to the previous screen)
+  exit:          "40BF3C"  # Exit (close menus, etc.)
+
+  # Number keys (1-12)
+  "1":           "40BF01"  # Channel / number 1
+  "2":           "40BF02"  # Channel / number 2
+  "3":           "40BF03"  # Channel / number 3
+  "4":           "40BF04"  # Channel / number 4
+  "5":           "40BF05"  # Channel / number 5
+  "6":           "40BF06"  # Channel / number 6
+  "7":           "40BF07"  # Channel / number 7
+  "8":           "40BF08"  # Channel / number 8
+  "9":           "40BF09"  # Channel / number 9
+  "10":          "40BF0A"  # Channel / number 10
+  "11":          "40BF0B"  # Channel / number 11
+  "12":          "40BF0C"  # Channel / number 12
+
+  # Menus, display, and program guide
+  display:       "40BF1C"  # On-screen display (program information and other details)
+  guide:         "40BF6E"  # Program guide (electronic program guide / EPG)
+  timeshift:     "40BE35"  # Past-program guide
+  marugoto_ch:   "40BF26"  # Marugoto Channel
+  program_guide: "40BE64"  # Program guide
+  prg_desc:      "40BF71"  # Program description (show detailed program information)
+  settings:      "40BFD0"  # Settings menu (open the settings menu)
+  home:          "40BFC4"  # Home screen
+  home_alt:      "40BFC5"  # Home screen (alternate code)
+  config:        "40BF27"  # Operation/settings menu
+  multi_screen:  "40BF29"  # Dual-screen display
+  voice:         "40BE45"  # REGZA AI Voice feature settings
+  d_data:        "43BC14"  # Data button (data broadcasting)
+  subtitle:      "43BC52"  # Subtitles (toggle subtitle display)
+  my_choice:     "40BE71"  # My.Choice
+
+  # Color keys
+  blue:          "40BF73"  # Blue (color key)
+  red:           "40BF74"  # Red (color key)
+  green:         "40BF75"  # Green (color key)
+  yellow:        "40BF76"  # Yellow (color key)
+
+  # Recording and playback controls
+  rec:           "40BF86"  # Record (start recording)
+  rec_list:      "40BE28"  # Recording list (show recorded programs)
+  play:          "40BE2D"  # Play (start playback)
+  pause:         "40BF50"  # Pause / still image
+  stop:          "40BE2B"  # Stop playback or recording
+  rew:           "40BE2C"  # Rewind
+  ff:            "40BE2E"  # Fast-forward
+  right2:        "40BE22"  # Skip forward 30 seconds
+  left2:         "40BE23"  # Go back 10 seconds
+  next_chapter:  "40BE26"  # Skip forward (next chapter / skip)
+  prev_chapter:  "40BE27"  # Skip back (previous chapter / skip)
+  up2:           "40BE20"  # Page up / special cursor up
+  down2:         "40BE21"  # Page down / special cursor down
+  jump_start:    "40BE47"  # Jump to the beginning
+  zanmai:        "40BE4C"  # Zanmai Smart Access
+  zanmai_alt:    "40BE34"  # Zanmai Smart Access (alternate code)
+  scene_list:    "40BE4D"  # Scene list / cast (scene search)
+
+  # Streaming services and apps
+  wowow:         "40BF93"  # WOWOW On Demand
+  nhk_one:       "40BF94"  # NHK ONE
+  tver:          "40BF95"  # TVer
+  disney_plus:   "40BF96"  # Disney+
+  net_vision:    "40BF97"  # Net-VISION
+  hulu:          "40BF98"  # hulu
+  u_next:        "40BF99"  # U-NEXT
+  dazn:          "40BF9A"  # DAZN
+  netflix:       "40BF9D"  # Netflix
+  fod:           "40BF9E"  # FOD
+  youtube:       "40BF2F"  # YouTube
+  abema:         "40BFD7"  # ABEMA
+  amazon_video:  "40BFDE"  # Amazon Video

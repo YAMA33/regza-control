@@ -1,0 +1,148 @@
+mod config;
+mod crypto;
+mod http_client;
+mod pair;
+mod remote;
+
+use clap::{Args, Parser, Subcommand};
+use config::DEFAULT_PORT;
+use pair::{run_pair, PairOptions};
+use remote::{run_remote, show_usage, RemoteAction};
+use std::env;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "regza_control",
+    version,
+    about = "Pair with and send remote-control commands to a REGZA TV."
+)]
+struct Cli {
+    /// Path to the credentials file (default: regza_creds.yaml)
+    #[arg(short = 'c', long = "creds", global = true)]
+    creds: Option<PathBuf>,
+
+    /// Path to the config file (default: regza_config.yaml)
+    #[arg(long = "config", global = true)]
+    config: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    /// Pair with a REGZA TV and save the credentials
+    Pair(PairArgs),
+
+    /// Query supported v2 remote API endpoints
+    Support,
+
+    /// Query current playback status
+    Status,
+
+    /// Send a raw GET request to a v2 API path (e.g. /v2/remote/support)
+    Get {
+        /// API path to query
+        path: String,
+    },
+
+    /// Switch directly to HDMI input 1-4
+    Hdmi {
+        /// HDMI port number (1-4)
+        number: String,
+    },
+
+    /// Send a raw IR key code (e.g. 40BF0F)
+    Raw {
+        /// Hex key code
+        key_code: String,
+    },
+
+    /// Send a named key defined in regza_config.yaml
+    #[command(external_subcommand)]
+    Key(Vec<String>),
+}
+
+#[derive(Args, Debug)]
+struct PairArgs {
+    /// IP address or hostname of the REGZA TV (prompt if omitted)
+    #[arg(long)]
+    host: Option<String>,
+
+    /// Port of the REGZA TV (default: 4430 or REGZA_PORT env var)
+    #[arg(long)]
+    port: Option<u16>,
+
+    /// User ID (MAC address) for pairing (prompt if omitted)
+    #[arg(long = "user-id")]
+    user_id: Option<String>,
+}
+
+fn default_port() -> u16 {
+    env::var("REGZA_PORT")
+        .ok()
+        .and_then(|v| v.parse::<u16>().ok())
+        .unwrap_or(DEFAULT_PORT)
+}
+
+fn run() -> anyhow::Result<()> {
+    let cli = Cli::parse();
+
+    let Some(cmd) = cli.command else {
+        return show_usage(cli.config.as_deref());
+    };
+
+    match cmd {
+        Commands::Pair(args) => run_pair(PairOptions {
+            creds_path: cli.creds,
+            host: args.host,
+            port: args.port.unwrap_or_else(default_port),
+            user_id: args.user_id,
+        }),
+        Commands::Support => run_remote(
+            cli.creds.as_deref(),
+            cli.config.as_deref(),
+            RemoteAction::Support,
+        ),
+        Commands::Status => run_remote(
+            cli.creds.as_deref(),
+            cli.config.as_deref(),
+            RemoteAction::Status,
+        ),
+        Commands::Get { path } => run_remote(
+            cli.creds.as_deref(),
+            cli.config.as_deref(),
+            RemoteAction::Get(path),
+        ),
+        Commands::Hdmi { number } => run_remote(
+            cli.creds.as_deref(),
+            cli.config.as_deref(),
+            RemoteAction::Hdmi(number),
+        ),
+        Commands::Raw { key_code } => run_remote(
+            cli.creds.as_deref(),
+            cli.config.as_deref(),
+            RemoteAction::Raw(key_code),
+        ),
+        Commands::Key(args) => {
+            let name = args.into_iter().next().unwrap_or_default();
+            run_remote(
+                cli.creds.as_deref(),
+                cli.config.as_deref(),
+                RemoteAction::Key(name),
+            )
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("{err:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
