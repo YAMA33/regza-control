@@ -256,9 +256,14 @@ Mapping of command names and remote control codes defined in `regza_config.yaml`
 | `abema` | `40BFD7` | ABEMA | |
 | `amazon_video` | `40BFDE` | Amazon Video | |
 
+## Communication Protocol
+
+For details on the HTTPS transport (port `4430`), pairing cryptography (PBKDF2-HMAC-SHA1 / AES-128-CBC), HTTP Digest authentication flow, and API endpoints, see [Communication Protocol Specification (docs/protocol.md)](docs/protocol.md).
+
 ## Project Structure
 
 - `src/` — Rust source code
+- `docs/` — Communication protocol documentation (`protocol.md` / `protocol.ja.md`)
 - `regza_config.yaml` — Remote control key name and code mappings
 - `regza_creds.yaml` — Credentials generated during pairing (ignored by `.gitignore`)
 - `regza_pair.py` / `regza_remote.py` — Original Python scripts

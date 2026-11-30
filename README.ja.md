@@ -256,9 +256,14 @@ regza_control -c bedroom.yaml vol_up
 | `abema` | `40BFD7` | ABEMA | |
 | `amazon_video` | `40BFDE` | Amazon Video | |
 
+## 通信プロトコル
+
+HTTPS（ポート `4430`）・ペアリング時の暗号処理（PBKDF2-HMAC-SHA1 / AES-128-CBC）・HTTP Digest 認証・API エンドポイントの詳細については、[通信プロトコル仕様（docs/protocol.ja.md）](docs/protocol.ja.md)を参照してください。
+
 ## ファイル構成
 
 - `src/` — Rust ソースコード
+- `docs/` — 通信プロトコル仕様ドキュメント（`protocol.ja.md` / `protocol.md`）
 - `regza_config.yaml` — リモコンキー名とコードの対応表
 - `regza_creds.yaml` — ペアリングで生成される認証情報（`.gitignore` 対象）
 - `regza_pair.py` / `regza_remote.py` — 移植元の Python スクリプト
