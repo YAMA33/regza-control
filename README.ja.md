@@ -8,20 +8,31 @@ REGZA テレビ（HTTPS / ポート 4430・HTTP Digest 認証）とペアリン�
 
 ## 必要環境
 
-- **Rust**（`cargo` / `rustc`）: [rustup.rs](https://rustup.rs/)
-- **Windows**: Visual Studio Build Tools（C++ ビルドツール）
-- **Linux**: `pkg-config` および OpenSSL 開発ヘッダ
-  ```bash
-  # Ubuntu / Debian
-  sudo apt install pkg-config libssl-dev
-  ```
 - **ネットワーク**: 本ツールを安定して利用するため、REGZA テレビは**固定 IP アドレス**（ルーターの DHCP 予約など）を割り当てるか、**ホスト名の名称解決**（mDNS `.local` やローカル DNS など）が可能な状態で運用することを推奨します（ペアリング時に指定したホストが `regza_creds.yaml` に保存されるため）。
+- **ソースからビルドする場合のみ必要**:
+  - **Rust**（`cargo` / `rustc`）: [rustup.rs](https://rustup.rs/)
+  - **Windows**: Visual Studio Build Tools（C++ ビルドツール）
+  - **Linux**: `pkg-config` および OpenSSL 開発ヘッダ
+    ```bash
+    # Ubuntu / Debian
+    sudo apt install pkg-config libssl-dev
+    ```
 
 > **Note**: 本ツールの動作確認は Windows 環境でのみ行っており、Linux や macOS など Windows 以外の環境では動作未確認です。
 
-## ビルド・インストール
+## インストール・ビルド
 
-Windows / Linux 共通で `cargo` を使用します。
+### コンパイル済みバイナリを使う（ビルド不要）
+
+[GitHub Releases（最新版）](https://github.com/YAMA33/regza-control/releases/latest) に各 OS 向けのコンパイル済みバイナリを公開しています。これを利用すれば、Rust の環境構築やビルドをスキップしてすぐに実行できます。
+
+- **対応プラットフォーム**: Windows (`x86_64`)、macOS (`Apple Silicon / arm64`・`Intel / x86_64`)、Linux (`x86_64`・`ARM64`)
+
+アーカイブには実行ファイル（`regza_control` / `regza_control.exe`）と `regza_config.yaml` が同梱されているため、任意のフォルダに展開してそのまま使用してください。
+
+### ソースからビルドする
+
+Windows / Linux / macOS 共通で `cargo` を使用します。
 
 ```bash
 # リリースビルド（target/release/regza_control または target/release/regza_control.exe）

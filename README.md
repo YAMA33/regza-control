@@ -8,20 +8,31 @@ A single-binary Rust CLI tool for pairing with REGZA TVs (HTTPS / port 4430 with
 
 ## Prerequisites
 
-- **Rust** (`cargo` / `rustc`): [rustup.rs](https://rustup.rs/)
-- **Windows**: Visual Studio Build Tools (C++ build tools)
-- **Linux**: `pkg-config` and OpenSSL development headers
-  ```bash
-  # Ubuntu / Debian
-  sudo apt install pkg-config libssl-dev
-  ```
 - **Network**: To use this tool reliably, it is recommended to operate your REGZA TV with a **static IP address** (e.g., via DHCP reservation on your router) or in an environment where **hostname resolution** (such as mDNS `.local` or local DNS) is available, because the target host is saved in `regza_creds.yaml` during pairing.
+- **Only required when building from source**:
+  - **Rust** (`cargo` / `rustc`): [rustup.rs](https://rustup.rs/)
+  - **Windows**: Visual Studio Build Tools (C++ build tools)
+  - **Linux**: `pkg-config` and OpenSSL development headers
+    ```bash
+    # Ubuntu / Debian
+    sudo apt install pkg-config libssl-dev
+    ```
 
 > **Note**: This tool has only been tested on Windows; operation on non-Windows environments (such as Linux and macOS) has not been verified.
 
-## Build & Install
+## Install & Build
 
-Use `cargo` on both Windows and Linux.
+### Using Prebuilt Binaries (No Build Required)
+
+Prebuilt binaries for each OS are available on [GitHub Releases (Latest)](https://github.com/YAMA33/regza-control/releases/latest). Using a prebuilt binary lets you skip setting up Rust and building from source.
+
+- **Available platforms**: Windows (`x86_64`), macOS (`Apple Silicon / arm64`, `Intel / x86_64`), Linux (`x86_64`, `ARM64`)
+
+Each archive bundles the executable (`regza_control` / `regza_control.exe`) together with `regza_config.yaml`, so you can simply extract it to any folder and run it right away.
+
+### Building from Source
+
+Use `cargo` on Windows, Linux, and macOS.
 
 ```bash
 # Release build (target/release/regza_control or target/release/regza_control.exe)
