@@ -18,6 +18,115 @@ pub struct PairOptions {
     pub user_id: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct PendingPair {
+    pub host: String,
+    pub port: u16,
+    pub user_id: String,
+    pub salt: String,
+    pub encrypted_password: String,
+    pub confirm_url: String,
+    pub cancel_url: String,
+    pub creds_path: PathBuf,
+}
+
+pub fn start_pairing(
+    raw_host: &str,
+    port: u16,
+    raw_user_id: Option<&str>,
+    creds_path: PathBuf,
+) -> Result<PendingPair> {
+    let host = normalize_host(raw_host);
+    if host.is_empty() {
+        bail!("No target host was specified.");
+    }
+
+    let user_id = match raw_user_id.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(uid) => uid.to_string(),
+        None => generate_user_id(),
+    };
+
+    let base_url = format!("https://{}:{port}", format_url_host(&host));
+    let req_url = format!("{base_url}/v2/public/request_connection");
+    let confirm_url = format!("{base_url}/v2/remote/confirm_connection");
+    let cancel_url = format!("{base_url}/v2/public/cancel_connection");
+
+    let client = build_client(5)?;
+    let data = request_pin(&client, &req_url, &cancel_url, &user_id)?;
+    if data.get("status").and_then(Value::as_i64) != Some(0) {
+        bail!("request_connection failed: {data}");
+    }
+
+    let salt = data
+        .get("salt")
+        .and_then(Value::as_str)
+        .context("Missing 'salt' in request_connection response")?
+        .to_string();
+    let encrypted_password = data
+        .get("password")
+        .and_then(Value::as_str)
+        .context("Missing 'password' in request_connection response")?
+        .to_string();
+
+    Ok(PendingPair {
+        host,
+        port,
+        user_id,
+        salt,
+        encrypted_password,
+        confirm_url,
+        cancel_url,
+        creds_path,
+    })
+}
+
+pub fn confirm_pairing(pending: &PendingPair, pin: &str) -> Result<Creds> {
+    let pin = pin.trim();
+    if pin.is_empty() {
+        bail!("PIN must not be empty.");
+    }
+
+    let client = build_client(5)?;
+    let password = decrypt_password(pin, &pending.salt, &pending.encrypted_password)?;
+    let auth = DigestCredentials {
+        user_id: &pending.user_id,
+        password: &password,
+    };
+
+    let cresp = post_empty_with_digest(&client, &pending.confirm_url, &auth)?;
+    let status_code = cresp.status();
+    let body_text = cresp.text().unwrap_or_default();
+    if !status_code.is_success() {
+        bail!(
+            "confirm_connection failed with HTTP {}: {}",
+            status_code.as_u16(),
+            body_text
+        );
+    }
+
+    let cjson: Value =
+        serde_json::from_str(&body_text).context("Failed to parse confirm_connection JSON")?;
+    if cjson.get("status").and_then(Value::as_i64) != Some(0) {
+        bail!("Pairing failed: {cjson}");
+    }
+
+    let creds = Creds {
+        host: Some(pending.host.clone()),
+        ip: None,
+        port: pending.port,
+        user_id: pending.user_id.clone(),
+        password,
+    };
+    save_creds(&pending.creds_path, &creds)?;
+    Ok(creds)
+}
+
+pub fn cancel_pairing(pending: &PendingPair) {
+    if let Ok(client) = build_client(3) {
+        let _ = post_form(&client, &pending.cancel_url, &[("user_id", pending.user_id.as_str())]);
+    }
+}
+
 fn prompt_line(prompt: &str) -> Result<String> {
     print!("{prompt}");
     io::stdout().flush()?;

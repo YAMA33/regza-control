@@ -1,11 +1,17 @@
 use crate::config::{
-    format_url_host, load_creds, load_key_map, resolve_input_path, DEFAULT_CONFIG_FILENAME,
+    format_url_host, load_creds, load_key_map, resolve_input_path, Creds, DEFAULT_CONFIG_FILENAME,
     DEFAULT_CREDS_FILENAME,
 };
 use crate::http_client::{build_client, get_with_digest, DigestCredentials};
 use anyhow::{bail, Result};
 use std::collections::HashMap;
 use std::path::Path;
+
+#[derive(Debug, Clone)]
+pub struct ApiResponse {
+    pub status: u16,
+    pub body: String,
+}
 
 pub enum RemoteAction {
     Support,
@@ -22,6 +28,7 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
 
     println!("Usage:");
     println!("  regza_control pair [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]");
+    println!("  regza_control serve [--bind <addr>] [--port <port>] [--open] [--web-dir <dir>]");
     println!("  regza_control [-c <credentials-file>] [--config <config-file>] <command>");
     println!("  regza_control [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
     println!("  regza_control [-c <credentials-file>] raw <key code, e.g. 40BF0F>");
@@ -32,7 +39,7 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
     println!("  --config <PATH>      Path to the config file (default: {DEFAULT_CONFIG_FILENAME})");
     println!();
     println!(
-        "Available commands: {}, hdmi <1-4>, support, status, pair",
+        "Available commands: {}, hdmi <1-4>, support, status, pair, serve",
         keys.join(", ")
     );
 }
@@ -128,6 +135,62 @@ pub fn run_remote(
     }
 
     Ok(())
+}
+
+pub fn execute_raw(creds: &Creds, key_code: &str) -> Result<ApiResponse> {
+    let host = match creds.target_host() {
+        Some(h) => h,
+        None => bail!("Credentials do not contain a target host (host / ip)"),
+    };
+    let base_url = format!("https://{}:{}", format_url_host(host), creds.port);
+    let auth = DigestCredentials {
+        user_id: &creds.user_id,
+        password: &creds.password,
+    };
+    let client = build_client(5)?;
+    let code = key_code.trim().to_uppercase();
+    let url = format!("{base_url}/remote/remote.htm?key={code}");
+    let resp = get_with_digest(&client, &url, &auth)?;
+    let status = resp.status().as_u16();
+    let body = resp.text().unwrap_or_default();
+    Ok(ApiResponse { status, body })
+}
+
+pub fn execute_key(
+    creds: &Creds,
+    key_map: &HashMap<String, String>,
+    key_name: &str,
+) -> Result<(String, ApiResponse)> {
+    let cmd = key_name.trim().to_lowercase();
+    let key_code = match key_map.get(&cmd) {
+        Some(code) => code.clone(),
+        None => bail!("Unknown command: {cmd}"),
+    };
+    let resp = execute_raw(creds, &key_code)?;
+    Ok((key_code, resp))
+}
+
+pub fn execute_get(creds: &Creds, raw_path: &str) -> Result<ApiResponse> {
+    let host = match creds.target_host() {
+        Some(h) => h,
+        None => bail!("Credentials do not contain a target host (host / ip)"),
+    };
+    let base_url = format!("https://{}:{}", format_url_host(host), creds.port);
+    let auth = DigestCredentials {
+        user_id: &creds.user_id,
+        password: &creds.password,
+    };
+    let client = build_client(5)?;
+    let path = if raw_path.starts_with('/') {
+        raw_path.to_string()
+    } else {
+        format!("/{raw_path}")
+    };
+    let url = format!("{base_url}{path}");
+    let resp = get_with_digest(&client, &url, &auth)?;
+    let status = resp.status().as_u16();
+    let body = resp.text().unwrap_or_default();
+    Ok(ApiResponse { status, body })
 }
 
 fn send_key(

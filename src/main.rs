@@ -3,11 +3,13 @@ mod crypto;
 mod http_client;
 mod pair;
 mod remote;
+mod server;
 
 use clap::{Args, Parser, Subcommand};
 use config::DEFAULT_PORT;
 use pair::{run_pair, PairOptions};
 use remote::{run_remote, show_usage, RemoteAction};
+use server::{run_serve, ServeOptions};
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -35,6 +37,9 @@ struct Cli {
 enum Commands {
     /// Pair with a REGZA TV and save the credentials
     Pair(PairArgs),
+
+    /// Launch the built-in Web GUI remote control server
+    Serve(ServeArgs),
 
     /// Query supported v2 remote API endpoints
     Support,
@@ -80,6 +85,25 @@ struct PairArgs {
     user_id: Option<String>,
 }
 
+#[derive(Args, Debug)]
+struct ServeArgs {
+    /// Address to bind the HTTP server to (use 0.0.0.0 for LAN/smartphone access)
+    #[arg(long, default_value = "127.0.0.1")]
+    bind: String,
+
+    /// Port to listen on
+    #[arg(short = 'p', long, default_value_t = 8080)]
+    port: u16,
+
+    /// Optional directory to override embedded web assets
+    #[arg(long = "web-dir")]
+    web_dir: Option<PathBuf>,
+
+    /// Automatically open the Web UI in the default browser
+    #[arg(long)]
+    open: bool,
+}
+
 fn default_port() -> u16 {
     env::var("REGZA_PORT")
         .ok()
@@ -100,6 +124,14 @@ fn run() -> anyhow::Result<()> {
             host: args.host,
             port: args.port.unwrap_or_else(default_port),
             user_id: args.user_id,
+        }),
+        Commands::Serve(args) => run_serve(ServeOptions {
+            bind: args.bind,
+            port: args.port,
+            creds_path: cli.creds,
+            config_path: cli.config,
+            web_dir: args.web_dir,
+            open_browser: args.open,
         }),
         Commands::Support => run_remote(
             cli.creds.as_deref(),

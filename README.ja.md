@@ -121,6 +121,30 @@ regza_control -c living.yaml power
 regza_control -c bedroom.yaml vol_up
 ```
 
+### 4. Web GUI リモコン（バイナリ内蔵）
+
+HTML/CSS/JS がバイナリに内蔵されているため、追加ファイルなしでブラウザから実物に近いリモコンレイアウトでの操作・ペアリング・複数テレビの切り替えができます。`regza_config.yaml` に追加・削除したキーも自動で UI に反映されます（画面右上の「↻ 再読込」で即時反映）。
+
+```bash
+# ローカルで Web GUI を起動し、ブラウザを自動で開く
+regza_control serve --open
+
+# ポートを指定して起動
+regza_control serve --port 8080
+
+# 同じ LAN 内のスマホ・タブレットからもアクセス可能にする
+regza_control serve --bind 0.0.0.0 --port 8080
+```
+
+#### `serve` コマンドのオプション一覧
+
+| オプション | 説明 | デフォルト |
+| :--- | :--- | :--- |
+| `--bind <ADDR>` | バインドするアドレス（LAN 公開時は `0.0.0.0`） | `127.0.0.1` |
+| `-p, --port <PORT>` | 待ち受けポート番号 | `8080` |
+| `--open` | 起動時に既定のブラウザで Web UI を開く | 無効 |
+| `--web-dir <DIR>` | 内蔵 UI の代わりに外部ディレクトリの HTML/CSS/JS を配信 | 内蔵アセットを使用 |
+
 ### 共通オプション一覧
 
 | オプション | 説明 | デフォルト |

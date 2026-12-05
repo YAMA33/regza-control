@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_PORT: u16 = 4430;
 pub const DEFAULT_CREDS_FILENAME: &str = "regza_creds.yaml";
 pub const DEFAULT_CONFIG_FILENAME: &str = "regza_config.yaml";
+pub const EMBEDDED_CONFIG_YAML: &str = include_str!("../regza_config.yaml");
 
 #[derive(Debug, Deserialize)]
 struct ConfigFile {
@@ -91,23 +92,33 @@ pub fn resolve_output_path(explicit: Option<&Path>, default_filename: &str) -> P
     }
 }
 
-pub fn load_key_map(config_path: &Path) -> Result<HashMap<String, String>> {
-    if !config_path.exists() {
-        bail!("Config file not found: {}", config_path.display());
-    }
-    let content = fs::read_to_string(config_path)
-        .with_context(|| format!("Failed to read config file: {}", config_path.display()))?;
-    let parsed: ConfigFile = serde_yaml::from_str(&content).with_context(|| {
-        format!(
-            "Invalid config format (expected a 'key_map' mapping): {}",
-            config_path.display()
-        )
+pub fn parse_key_map(content: &str, source_label: &str) -> Result<HashMap<String, String>> {
+    let parsed: ConfigFile = serde_yaml::from_str(content).with_context(|| {
+        format!("Invalid config format (expected a 'key_map' mapping): {source_label}")
     })?;
     Ok(parsed
         .key_map
         .into_iter()
         .map(|(k, v)| (k.to_lowercase(), v.to_uppercase()))
         .collect())
+}
+
+pub fn load_key_map(config_path: &Path) -> Result<HashMap<String, String>> {
+    if !config_path.exists() {
+        bail!("Config file not found: {}", config_path.display());
+    }
+    let content = fs::read_to_string(config_path)
+        .with_context(|| format!("Failed to read config file: {}", config_path.display()))?;
+    parse_key_map(&content, &config_path.display().to_string())
+}
+
+pub fn load_key_map_or_embedded(explicit: Option<&Path>) -> Result<HashMap<String, String>> {
+    let config_path = resolve_input_path(explicit, DEFAULT_CONFIG_FILENAME);
+    if explicit.is_some() || config_path.exists() {
+        load_key_map(&config_path)
+    } else {
+        parse_key_map(EMBEDDED_CONFIG_YAML, "<embedded regza_config.yaml>")
+    }
 }
 
 pub fn load_creds(creds_path: &Path, is_default: bool) -> Result<Creds> {

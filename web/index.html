@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>REGZA Web Remote</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="led" id="led" title="通信ステータス"></span>
+      <h1>REGZA<span>Control</span></h1>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="profile-select-wrap">
+        <label for="profile-select" class="sr-only">操作対象のテレビ</label>
+        <select id="profile-select" title="操作対象のテレビ"></select>
+      </div>
+      <button type="button" class="btn-outline" id="btn-status" title="再生ステータスを取得">ステータス</button>
+      <button type="button" class="btn-outline" id="btn-reload" title="regza_config.yaml とテレビ一覧を再読み込み">↻ 再読込</button>
+      <button type="button" class="btn-primary" id="btn-open-pair" title="新しい REGZA とペアリング">+ ペアリング</button>
+      <button type="button" class="btn-icon" id="btn-shortcuts" title="キーボードショートカット">⌨</button>
+    </div>
+  </header>
+
+  <div id="no-profile-banner" class="banner hidden">
+    <span>ペアリング済みのテレビが見つかりません。「+ ペアリング」から REGZA と接続してください。</span>
+    <button type="button" class="btn-primary btn-sm" id="btn-banner-pair">ペアリングを開始</button>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Column: Authentic REGZA Physical Remote Handset -->
+    <section class="remote-handset" aria-label="REGZA リモコン本体">
+      <div class="ir-dots" aria-hidden="true"><span></span><span></span></div>
+
+      <!-- 1. Top Row: My.Choice / Power / 画面表示 -->
+      <div class="handset-row row-top-power">
+        <button type="button" class="hbtn hbtn-sm" data-key="my_choice">My.Choice</button>
+        <button type="button" class="hbtn hbtn-power" data-key="power">電源</button>
+        <button type="button" class="hbtn hbtn-sm" data-key="display">画面表示</button>
+      </div>
+
+      <!-- 2. Streaming Service Direct Keys (White Tiles, 4x3) -->
+      <div class="app-tile-grid">
+        <button type="button" class="tile-btn tile-prime" data-key="amazon_video">prime video</button>
+        <button type="button" class="tile-btn tile-netflix" data-key="netflix">NETFLIX</button>
+        <button type="button" class="tile-btn tile-disney" data-key="disney_plus">Disney+</button>
+
+        <button type="button" class="tile-btn tile-abema" data-key="abema">ABEMA</button>
+        <button type="button" class="tile-btn tile-youtube" data-key="youtube"><span class="yt-badge">▶</span> YouTube</button>
+        <button type="button" class="tile-btn tile-tver" data-key="tver">TVer</button>
+
+        <button type="button" class="tile-btn tile-fod" data-key="fod">FOD</button>
+        <button type="button" class="tile-btn tile-unext" data-key="u_next">U-NEXT</button>
+        <button type="button" class="tile-btn tile-hulu" data-key="hulu">hulu</button>
+
+        <button type="button" class="tile-btn tile-dazn" data-key="dazn">DAZN</button>
+        <button type="button" class="tile-btn tile-netvision" data-key="net_vision">Net-VISION</button>
+        <button type="button" class="tile-btn tile-nhk" data-key="nhk_one">NHK+</button>
+      </div>
+
+      <!-- 3. Broadcast Selector Bar -->
+      <div class="handset-row row-3 compact-bar">
+        <button type="button" class="hbtn hbtn-bar" data-key="dttv">地デジ</button>
+        <button type="button" class="hbtn hbtn-bar" data-key="bscs">BS/CS</button>
+        <button type="button" class="hbtn hbtn-bar" data-key="bs4k">4K</button>
+      </div>
+
+      <!-- 4. Number Pad (1-12) -->
+      <div class="numpad">
+        <button type="button" class="hbtn hbtn-num" data-key="1">1</button>
+        <button type="button" class="hbtn hbtn-num" data-key="2">2</button>
+        <button type="button" class="hbtn hbtn-num" data-key="3">3</button>
+        <button type="button" class="hbtn hbtn-num" data-key="4">4</button>
+        <button type="button" class="hbtn hbtn-num" data-key="5">5</button>
+        <button type="button" class="hbtn hbtn-num" data-key="6">6</button>
+        <button type="button" class="hbtn hbtn-num" data-key="7">7</button>
+        <button type="button" class="hbtn hbtn-num" data-key="8">8</button>
+        <button type="button" class="hbtn hbtn-num" data-key="9">9</button>
+        <button type="button" class="hbtn hbtn-num" data-key="10">10</button>
+        <button type="button" class="hbtn hbtn-num" data-key="11">11</button>
+        <button type="button" class="hbtn hbtn-num" data-key="12">12</button>
+      </div>
+
+      <!-- 5. Channel (Left) / Mute+Guide+Scene (Center) / Volume (Right) -->
+      <div class="rocker-cluster">
+        <div class="rocker">
+          <button type="button" class="hbtn rocker-btn" data-key="ch_up" aria-label="チャンネル上">∧</button>
+          <span class="rocker-label">チャンネル</span>
+          <button type="button" class="hbtn rocker-btn" data-key="ch_down" aria-label="チャンネル下">∨</button>
+        </div>
+
+        <div class="rocker-mid">
+          <button type="button" class="hbtn hbtn-sm" data-key="mute">消音</button>
+          <button type="button" class="hbtn hbtn-sky" data-key="program_guide">番組ガイド</button>
+          <button type="button" class="hbtn hbtn-xs" data-key="scene_list">シーンリスト</button>
+        </div>
+
+        <div class="rocker">
+          <button type="button" class="hbtn rocker-btn" data-key="vol_up" aria-label="音量上">＋</button>
+          <span class="rocker-label">音量</span>
+          <button type="button" class="hbtn rocker-btn" data-key="vol_down" aria-label="音量下">－</button>
+        </div>
+      </div>
+
+      <!-- 6. Jump / Past Guide / Zanmai -->
+      <div class="handset-row row-3">
+        <button type="button" class="hbtn hbtn-xs" data-key="jump_start">始めにジャンプ</button>
+        <button type="button" class="hbtn hbtn-xs" data-key="timeshift">過去番組表</button>
+        <button type="button" class="hbtn hbtn-xs" data-key="zanmai">ざんまい</button>
+      </div>
+
+      <!-- 7. Circular D-Pad Cluster with Corner & Skip Controls -->
+      <div class="nav-cluster">
+        <div class="nav-top-row">
+          <button type="button" class="hbtn hbtn-corner" data-key="rec_list">録画リスト</button>
+          <button type="button" class="hbtn hbtn-skip" data-key="up2" aria-label="ページ送り上">∧∧</button>
+          <button type="button" class="hbtn hbtn-corner" data-key="guide">番組表</button>
+        </div>
+
+        <div class="nav-mid-row">
+          <button type="button" class="hbtn hbtn-skip-side" data-key="left2" aria-label="10秒戻し">≪</button>
+          <div class="dpad-ring">
+            <button type="button" class="dpad-dir dpad-up" data-key="up" aria-label="上">▲</button>
+            <button type="button" class="dpad-dir dpad-left" data-key="left" aria-label="左">◀</button>
+            <button type="button" class="dpad-ok" data-key="ok">決定</button>
+            <button type="button" class="dpad-dir dpad-right" data-key="right" aria-label="右">▶</button>
+            <button type="button" class="dpad-dir dpad-down" data-key="down" aria-label="下">▼</button>
+          </div>
+          <button type="button" class="hbtn hbtn-skip-side" data-key="right2" aria-label="30秒送り">≫</button>
+        </div>
+
+        <div class="nav-bot-row">
+          <button type="button" class="hbtn hbtn-corner" data-key="back">戻る</button>
+          <button type="button" class="hbtn hbtn-skip" data-key="down2" aria-label="ページ送り下">∨∨</button>
+          <button type="button" class="hbtn hbtn-corner" data-key="exit">終了</button>
+        </div>
+      </div>
+
+      <!-- 8. Input / Home / Operation-Settings -->
+      <div class="handset-row row-3">
+        <button type="button" class="hbtn hbtn-sm" data-key="input">入力切換</button>
+        <button type="button" class="hbtn hbtn-sm" data-key="home">ホーム</button>
+        <button type="button" class="hbtn hbtn-sm" data-key="config">操作/設定</button>
+      </div>
+
+      <!-- 9. Color Keys -->
+      <div class="handset-row row-4 color-row">
+        <button type="button" class="cbtn cbtn-blue" data-key="blue">青</button>
+        <button type="button" class="cbtn cbtn-red" data-key="red">赤</button>
+        <button type="button" class="cbtn cbtn-green" data-key="green">緑</button>
+        <button type="button" class="cbtn cbtn-yellow" data-key="yellow">黄</button>
+      </div>
+
+      <!-- 10. d-Data / Voice (White Pill) / Audio -->
+      <div class="handset-row row-3">
+        <button type="button" class="hbtn hbtn-sm" data-key="d_data"><em>d</em> データ</button>
+        <button type="button" class="hbtn hbtn-voice" data-key="voice">🎤 ボイス</button>
+        <button type="button" class="hbtn hbtn-sm" data-key="audio">音声切換</button>
+      </div>
+
+      <!-- 11. Media Transport Controls -->
+      <div class="transport-cluster">
+        <div class="handset-row row-transport-top">
+          <button type="button" class="hbtn hbtn-media" data-key="rew" aria-label="早戻し">◀◀</button>
+          <button type="button" class="hbtn hbtn-media" data-key="play">▶ / 視聴</button>
+          <button type="button" class="hbtn hbtn-media" data-key="ff" aria-label="早送り">▶▶</button>
+        </div>
+        <div class="handset-row row-4">
+          <button type="button" class="hbtn hbtn-media" data-key="prev_chapter" aria-label="前チャプター">⏮</button>
+          <button type="button" class="hbtn hbtn-media" data-key="stop" aria-label="停止">■</button>
+          <button type="button" class="hbtn hbtn-media" data-key="pause" aria-label="一時停止">⏸</button>
+          <button type="button" class="hbtn hbtn-media" data-key="next_chapter" aria-label="次チャプター">⏭</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Direct Inputs, Auxiliary Keys, Custom Config Keys, Raw & Logs -->
+    <div class="side-panels">
+      <!-- Direct Inputs & Discrete Power -->
+      <section class="panel" id="aux-direct-panel">
+        <h2 class="panel-title">ダイレクト入力・電源</h2>
+        <div class="aux-grid cols-4">
+          <button type="button" class="pbtn pbtn-accent" data-key="hdmi1">HDMI 1</button>
+          <button type="button" class="pbtn pbtn-accent" data-key="hdmi2">HDMI 2</button>
+          <button type="button" class="pbtn pbtn-accent" data-key="hdmi3">HDMI 3</button>
+          <button type="button" class="pbtn pbtn-accent" data-key="hdmi4">HDMI 4</button>
+          <button type="button" class="pbtn" data-key="power_on">電源 ON</button>
+          <button type="button" class="pbtn" data-key="power_off">電源 OFF</button>
+          <button type="button" class="pbtn" data-key="bs">BS</button>
+          <button type="button" class="pbtn" data-key="cs">CS</button>
+        </div>
+      </section>
+
+      <!-- Auxiliary REGZA Keys (Not on front face of CT-90503) -->
+      <section class="panel" id="aux-extra-panel">
+        <h2 class="panel-title">その他リモコン機能</h2>
+        <div class="aux-grid cols-4">
+          <button type="button" class="pbtn pbtn-rec" data-key="rec">● 録画</button>
+          <button type="button" class="pbtn" data-key="subtitle">字幕</button>
+          <button type="button" class="pbtn" data-key="settings">設定メニュー</button>
+          <button type="button" class="pbtn" data-key="multi_screen">2画面</button>
+          <button type="button" class="pbtn" data-key="clear_audio">クリア音声</button>
+          <button type="button" class="pbtn" data-key="prg_desc">番組説明</button>
+          <button type="button" class="pbtn" data-key="marugoto_ch">まるごとch</button>
+          <button type="button" class="pbtn" data-key="wowow">WOWOW</button>
+          <button type="button" class="pbtn" data-key="ch_no">CH番号</button>
+          <button type="button" class="pbtn" data-key="ch_switch">CH切替</button>
+          <button type="button" class="pbtn" data-key="home_alt">ホーム(別)</button>
+          <button type="button" class="pbtn" data-key="zanmai_alt">ざんまい(別)</button>
+          <button type="button" class="pbtn" data-key="vol_up_alt">音量+(別)</button>
+        </div>
+      </section>
+
+      <!-- Dynamically Generated Custom Keys from regza_config.yaml -->
+      <section class="panel hidden" id="custom-keys-panel">
+        <h2 class="panel-title">カスタムキー（regza_config.yaml）</h2>
+        <div class="aux-grid cols-4" id="custom-keys-grid"></div>
+      </section>
+
+      <!-- Raw Key & Activity Log -->
+      <section class="panel">
+        <h2 class="panel-title">生のキーコード送信・ログ</h2>
+        <form id="raw-form" class="raw-form">
+          <input type="text" id="raw-input" placeholder="例: 40BF0F" maxlength="16" autocomplete="off" />
+          <button type="submit" class="btn-outline">送信</button>
+        </form>
+        <div id="status-output" class="status-box hidden"></div>
+        <ul id="log-list" class="log-list" aria-live="polite"></ul>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Pairing Modal -->
+  <div id="pair-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pair-modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pair-modal-title">REGZA テレビとペアリング</h2>
+        <button type="button" class="btn-icon" data-close-modal aria-label="閉じる">✕</button>
+      </div>
+
+      <!-- Step 1 -->
+      <form id="pair-step1" class="modal-body">
+        <div class="field">
+          <label for="pair-host">テレビの IP アドレスまたはホスト名 <span class="req">*</span></label>
+          <input type="text" id="pair-host" placeholder="例: 192.168.1.10 / regza.local" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="pair-port">ポート番号</label>
+            <input type="number" id="pair-port" value="4430" min="1" max="65535" />
+          </div>
+          <div class="field">
+            <label for="pair-filename">保存ファイル名</label>
+            <input type="text" id="pair-filename" placeholder="regza_creds.yaml" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="pair-userid">ユーザー ID（任意・空欄で自動生成）</label>
+          <input type="text" id="pair-userid" placeholder="例: AA-BB-CC-DD-EE-01" />
+        </div>
+        <div id="pair-error-1" class="form-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close-modal>キャンセル</button>
+          <button type="submit" class="btn-primary" id="btn-pair-request">テレビに PIN を表示</button>
+        </div>
+      </form>
+
+      <!-- Step 2 -->
+      <form id="pair-step2" class="modal-body hidden">
+        <p class="pair-hint" id="pair-hint">テレビ画面に表示された 4 桁の PIN を入力してください。</p>
+        <div class="field">
+          <label for="pair-pin">4 桁の PIN</label>
+          <input type="text" id="pair-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234" required autocomplete="off" />
+        </div>
+        <div id="pair-error-2" class="form-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="btn-pair-cancel">キャンセル</button>
+          <button type="submit" class="btn-primary" id="btn-pair-confirm">ペアリング完了</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+    <div class="modal-backdrop" data-close-shortcuts></div>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="shortcuts-title">キーボードショートカット</h2>
+        <button type="button" class="btn-icon" data-close-shortcuts aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <table class="shortcut-table">
+          <tbody>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>カーソル移動</td></tr>
+            <tr><td><kbd>Enter</kbd></td><td>決定 (OK)</td></tr>
+            <tr><td><kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>戻る</td></tr>
+            <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>音量 + / −</td></tr>
+            <tr><td><kbd>M</kbd></td><td>消音 (ミュート)</td></tr>
+            <tr><td><kbd>PageUp</kbd> / <kbd>PageDown</kbd></td><td>チャンネル + / −</td></tr>
+            <tr><td><kbd>H</kbd></td><td>ホーム</td></tr>
+            <tr><td><kbd>G</kbd></td><td>番組表</td></tr>
+            <tr><td><kbd>I</kbd></td><td>入力切換</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>一時停止</td></tr>
+            <tr><td><kbd>1</kbd> 〜 <kbd>9</kbd></td><td>数字キー 1〜9</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

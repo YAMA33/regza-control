@@ -121,6 +121,30 @@ regza_control -c living.yaml power
 regza_control -c bedroom.yaml vol_up
 ```
 
+### 4. Built-in Web GUI Remote
+
+HTML/CSS/JS assets are embedded directly into the binary, providing a physical-remote-inspired browser UI with multi-TV switching and GUI pairing without external files. Keys added to or removed from `regza_config.yaml` are dynamically reflected in the UI (click **↻ Reload** to refresh without restarting).
+
+```bash
+# Start the Web GUI locally and open it in the default browser
+regza_control serve --open
+
+# Specify a custom port
+regza_control serve --port 8080
+
+# Allow access from smartphones/tablets on the same LAN
+regza_control serve --bind 0.0.0.0 --port 8080
+```
+
+#### `serve` Options
+
+| Option | Description | Default |
+| :--- | :--- | :--- |
+| `--bind <ADDR>` | Bind address (use `0.0.0.0` for LAN access) | `127.0.0.1` |
+| `-p, --port <PORT>` | Listen port | `8080` |
+| `--open` | Automatically open the Web UI in the default browser | Disabled |
+| `--web-dir <DIR>` | Serve custom HTML/CSS/JS assets from an external directory | Embedded assets |
+
 ### Common Options
 
 | Option | Description | Default |
