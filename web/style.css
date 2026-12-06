@@ -130,6 +130,12 @@ input:focus {
   border-color: var(--accent);
 }
 
+.lang-select {
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
 .btn-primary,
 .btn-outline,
 .btn-icon {
@@ -660,6 +666,20 @@ input:focus {
 .hbtn-media {
   padding: 7px 2px;
   font-size: 0.78rem;
+}
+
+/* Language-specific button typography tweaks */
+html[lang="en"] .hbtn-xs {
+  font-size: 0.66rem;
+  letter-spacing: -0.01em;
+}
+
+html[lang="en"] .hbtn-power {
+  font-size: 0.74rem;
+}
+
+html[lang="en"] .rocker-label {
+  letter-spacing: 0.04em;
 }
 
 /* Missing key state (for handset geometry preservation) */

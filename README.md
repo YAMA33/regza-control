@@ -2,9 +2,9 @@
 
 **English** | [日本語](README.ja.md)
 
-![regza-control - Smart TV Control](top_image.jpeg)
+![regza-control - Smart TV Control](docs/images/top_image.jpeg)
 
-A single-binary Rust CLI tool for pairing with REGZA TVs (HTTPS / port 4430 with HTTP Digest authentication), sending remote control keys, and querying device APIs.
+A single-binary Rust tool with both a CLI and a built-in Web GUI for pairing with REGZA TVs (HTTPS / port 4430 with HTTP Digest authentication), sending remote control keys, and querying device APIs. Ideal for remotely controlling your REGZA TV from a PC—such as when using a REGZA TV as a PC monitor.
 
 ## Prerequisites
 
@@ -123,26 +123,32 @@ regza_control -c bedroom.yaml vol_up
 
 ### 4. Built-in Web GUI Remote
 
-HTML/CSS/JS assets are embedded directly into the binary, providing a physical-remote-inspired browser UI with multi-TV switching and GUI pairing without external files. Keys added to or removed from `regza_config.yaml` are dynamically reflected in the UI (click **↻ Reload** to refresh without restarting).
+HTML/CSS/JS assets are embedded directly into the binary, providing a physical-remote-inspired browser UI with multi-TV switching, GUI pairing, and Japanese/English language switching (saved in the browser's `localStorage`) without external files. Keys added to or removed from `regza_config.yaml` are dynamically reflected in the UI (click **↻ Reload** to refresh without restarting).
+
+![REGZA Web Remote (English UI)](docs/images/webui_en.png)
 
 ```bash
 # Start the Web GUI locally and open it in the default browser
-regza_control serve --open
+regza_control webui --open
 
 # Specify a custom port
-regza_control serve --port 8080
+regza_control webui --port 8080
 
 # Allow access from smartphones/tablets on the same LAN
-regza_control serve --bind 0.0.0.0 --port 8080
+regza_control webui --bind 0.0.0.0 --port 8080
+
+# Set the default Web UI language (auto / ja / en)
+regza_control webui --lang en
 ```
 
-#### `serve` Options
+#### `webui` Options
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
 | `--bind <ADDR>` | Bind address (use `0.0.0.0` for LAN access) | `127.0.0.1` |
 | `-p, --port <PORT>` | Listen port | `8080` |
 | `--open` | Automatically open the Web UI in the default browser | Disabled |
+| `--lang <LANG>` | Default Web UI language (`auto`, `ja`, `en`). Overridden by browser selector (saved in `localStorage`) or `?lang=` query parameter | `auto` |
 | `--web-dir <DIR>` | Serve custom HTML/CSS/JS assets from an external directory | Embedded assets |
 
 ### Common Options
@@ -298,10 +304,10 @@ For details on the HTTPS transport (port `4430`), pairing cryptography (PBKDF2-H
 ## Project Structure
 
 - `src/` — Rust source code
-- `docs/` — Communication protocol documentation (`protocol.md` / `protocol.ja.md`)
+- `web/` — Built-in Web GUI assets (`index.html`, `style.css`, `app.js`, `locales/`)
+- `docs/` — Communication protocol documentation (`protocol.md` / `protocol.ja.md`) and README images (`images/`)
 - `regza_config.yaml` — Remote control key name and code mappings
 - `regza_creds.yaml` — Credentials generated during pairing (ignored by `.gitignore`)
-- `regza_pair.py` / `regza_remote.py` — Original Python scripts
 
 ## License
 

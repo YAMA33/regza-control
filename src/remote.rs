@@ -28,7 +28,7 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
 
     println!("Usage:");
     println!("  regza_control pair [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]");
-    println!("  regza_control serve [--bind <addr>] [--port <port>] [--open] [--web-dir <dir>]");
+    println!("  regza_control webui [--bind <addr>] [--port <port>] [--open] [--lang <auto|ja|en>] [--web-dir <dir>]");
     println!("  regza_control [-c <credentials-file>] [--config <config-file>] <command>");
     println!("  regza_control [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
     println!("  regza_control [-c <credentials-file>] raw <key code, e.g. 40BF0F>");
@@ -39,7 +39,7 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
     println!("  --config <PATH>      Path to the config file (default: {DEFAULT_CONFIG_FILENAME})");
     println!();
     println!(
-        "Available commands: {}, hdmi <1-4>, support, status, pair, serve",
+        "Available commands: {}, hdmi <1-4>, support, status, pair, webui",
         keys.join(", ")
     );
 }

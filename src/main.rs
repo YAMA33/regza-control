@@ -9,7 +9,7 @@ use clap::{Args, Parser, Subcommand};
 use config::DEFAULT_PORT;
 use pair::{run_pair, PairOptions};
 use remote::{run_remote, show_usage, RemoteAction};
-use server::{run_serve, ServeOptions};
+use server::{run_serve, ServeOptions, UiLang};
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,7 +18,7 @@ use std::process::ExitCode;
 #[command(
     name = "regza_control",
     version,
-    about = "Pair with and send remote-control commands to a REGZA TV."
+    about = "CLI and built-in Web UI tool to pair with and control a REGZA TV."
 )]
 struct Cli {
     /// Path to the credentials file (default: regza_creds.yaml)
@@ -39,7 +39,7 @@ enum Commands {
     Pair(PairArgs),
 
     /// Launch the built-in Web GUI remote control server
-    Serve(ServeArgs),
+    Webui(WebuiArgs),
 
     /// Query supported v2 remote API endpoints
     Support,
@@ -86,7 +86,7 @@ struct PairArgs {
 }
 
 #[derive(Args, Debug)]
-struct ServeArgs {
+struct WebuiArgs {
     /// Address to bind the HTTP server to (use 0.0.0.0 for LAN/smartphone access)
     #[arg(long, default_value = "127.0.0.1")]
     bind: String,
@@ -102,6 +102,10 @@ struct ServeArgs {
     /// Automatically open the Web UI in the default browser
     #[arg(long)]
     open: bool,
+
+    /// Default Web UI language (auto detects from browser; overridden by browser selection)
+    #[arg(long, value_enum, default_value_t = UiLang::Auto)]
+    lang: UiLang,
 }
 
 fn default_port() -> u16 {
@@ -125,13 +129,14 @@ fn run() -> anyhow::Result<()> {
             port: args.port.unwrap_or_else(default_port),
             user_id: args.user_id,
         }),
-        Commands::Serve(args) => run_serve(ServeOptions {
+        Commands::Webui(args) => run_serve(ServeOptions {
             bind: args.bind,
             port: args.port,
             creds_path: cli.creds,
             config_path: cli.config,
             web_dir: args.web_dir,
             open_browser: args.open,
+            default_lang: args.lang,
         }),
         Commands::Support => run_remote(
             cli.creds.as_deref(),
@@ -176,5 +181,49 @@ fn main() -> ExitCode {
             eprintln!("{err:#}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_cli_webui_defaults_and_options() {
+        let cli = Cli::try_parse_from(["regza_control", "webui"]).unwrap();
+        match cli.command {
+            Some(Commands::Webui(args)) => {
+                assert_eq!(args.bind, "127.0.0.1");
+                assert_eq!(args.port, 8080);
+                assert!(!args.open);
+                assert_eq!(args.lang, UiLang::Auto);
+            }
+            other => panic!("expected Commands::Webui, got {other:?}"),
+        }
+
+        let cli_en = Cli::try_parse_from([
+            "regza_control",
+            "webui",
+            "--bind",
+            "0.0.0.0",
+            "--port",
+            "9000",
+            "--lang",
+            "en",
+            "--open",
+        ])
+        .unwrap();
+        match cli_en.command {
+            Some(Commands::Webui(args)) => {
+                assert_eq!(args.bind, "0.0.0.0");
+                assert_eq!(args.port, 9000);
+                assert!(args.open);
+                assert_eq!(args.lang, UiLang::En);
+            }
+            other => panic!("expected Commands::Webui, got {other:?}"),
+        }
+
+        let cli_serve = Cli::try_parse_from(["regza_control", "serve"]).unwrap();
+        assert!(!matches!(cli_serve.command, Some(Commands::Webui(_))));
     }
 }

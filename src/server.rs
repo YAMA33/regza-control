@@ -4,6 +4,7 @@ use crate::config::{
 use crate::pair::{cancel_pairing, confirm_pairing, start_pairing, PendingPair};
 use crate::remote::{execute_get, execute_key, execute_raw};
 use anyhow::{bail, Context, Result};
+use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -19,8 +20,36 @@ use std::time::Duration;
 const EMBEDDED_INDEX_HTML: &str = include_str!("../web/index.html");
 const EMBEDDED_STYLE_CSS: &str = include_str!("../web/style.css");
 const EMBEDDED_APP_JS: &str = include_str!("../web/app.js");
+const EMBEDDED_LOCALE_JA: &str = include_str!("../web/locales/ja.json");
+const EMBEDDED_LOCALE_EN: &str = include_str!("../web/locales/en.json");
 
 const MAX_BODY_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum UiLang {
+    /// Detect from the browser language
+    Auto,
+    /// Japanese
+    Ja,
+    /// English
+    En,
+}
+
+impl UiLang {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UiLang::Auto => "auto",
+            UiLang::Ja => "ja",
+            UiLang::En => "en",
+        }
+    }
+}
+
+impl std::fmt::Display for UiLang {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
 pub struct ServeOptions {
     pub bind: String,
@@ -29,6 +58,7 @@ pub struct ServeOptions {
     pub config_path: Option<PathBuf>,
     pub web_dir: Option<PathBuf>,
     pub open_browser: bool,
+    pub default_lang: UiLang,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -45,6 +75,7 @@ struct AppState {
     explicit_creds: Option<PathBuf>,
     explicit_config: Option<PathBuf>,
     web_dir: Option<PathBuf>,
+    default_lang: UiLang,
     pending_pair: Mutex<Option<PendingPair>>,
 }
 
@@ -122,6 +153,9 @@ pub fn run_serve(opts: ServeOptions) -> Result<()> {
     if let Some(dir) = &opts.web_dir {
         println!("Serving custom web assets from: {}", dir.display());
     }
+    if opts.default_lang != UiLang::Auto {
+        println!("Default Web UI language: {}", opts.default_lang.as_str());
+    }
     println!("Press Ctrl+C to stop.");
 
     if opts.open_browser {
@@ -132,6 +166,7 @@ pub fn run_serve(opts: ServeOptions) -> Result<()> {
         explicit_creds: opts.creds_path,
         explicit_config: opts.config_path,
         web_dir: opts.web_dir,
+        default_lang: opts.default_lang,
         pending_pair: Mutex::new(None),
     });
 
@@ -257,6 +292,18 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             "application/javascript; charset=utf-8",
             EMBEDDED_APP_JS,
         ),
+        ("GET", "/locales/ja.json") => serve_asset(
+            state,
+            "locales/ja.json",
+            "application/json; charset=utf-8",
+            EMBEDDED_LOCALE_JA,
+        ),
+        ("GET", "/locales/en.json") => serve_asset(
+            state,
+            "locales/en.json",
+            "application/json; charset=utf-8",
+            EMBEDDED_LOCALE_EN,
+        ),
         ("GET", "/api/info") => handle_api_info(state),
         ("POST", "/api/key") => handle_api_key(req, state),
         ("GET", "/api/status") => handle_api_tv_get(req, state, "/v2/remote/play/status"),
@@ -301,6 +348,8 @@ fn handle_api_info(state: &AppState) -> HttpResponse {
             "profiles": profiles,
             "active_profile": active_profile,
             "keys": key_map,
+            "default_lang": state.default_lang.as_str(),
+            "available_langs": ["ja", "en"],
         }),
     )
 }
@@ -700,6 +749,33 @@ mod tests {
         assert!(EMBEDDED_INDEX_HTML.contains("<html"));
         assert!(!EMBEDDED_STYLE_CSS.is_empty());
         assert!(!EMBEDDED_APP_JS.is_empty());
+
+        let ja: HashMap<String, String> =
+            serde_json::from_str(EMBEDDED_LOCALE_JA).expect("ja.json should be valid JSON");
+        let en: HashMap<String, String> =
+            serde_json::from_str(EMBEDDED_LOCALE_EN).expect("en.json should be valid JSON");
+        let ja_keys: HashSet<&String> = ja.keys().collect();
+        let en_keys: HashSet<&String> = en.keys().collect();
+        assert_eq!(ja_keys, en_keys, "ja.json and en.json must have identical keys");
+
+        for attr in [
+            "data-i18n=\"",
+            "data-i18n-title=\"",
+            "data-i18n-placeholder=\"",
+            "data-i18n-aria-label=\"",
+        ] {
+            let mut rest = EMBEDDED_INDEX_HTML;
+            while let Some(idx) = rest.find(attr) {
+                rest = &rest[idx + attr.len()..];
+                let end = rest.find('"').expect("unterminated data-i18n attribute");
+                let key = &rest[..end];
+                assert!(
+                    ja.contains_key(key),
+                    "HTML key '{key}' (from {attr}) missing in locale files"
+                );
+                rest = &rest[end + 1..];
+            }
+        }
     }
 
     #[test]
@@ -708,6 +784,7 @@ mod tests {
             explicit_creds: None,
             explicit_config: None,
             web_dir: None,
+            default_lang: UiLang::En,
             pending_pair: Mutex::new(None),
         };
 
@@ -721,6 +798,16 @@ mod tests {
         assert_eq!(index_resp.status_code, 200);
         assert_eq!(index_resp.content_type, "text/html; charset=utf-8");
 
+        let locale_req = HttpRequest {
+            method: "GET".into(),
+            path: "/locales/en.json".into(),
+            query: HashMap::new(),
+            body: Vec::new(),
+        };
+        let locale_resp = route_request(&locale_req, &state);
+        assert_eq!(locale_resp.status_code, 200);
+        assert_eq!(locale_resp.content_type, "application/json; charset=utf-8");
+
         let info_req = HttpRequest {
             method: "GET".into(),
             path: "/api/info".into(),
@@ -732,5 +819,13 @@ mod tests {
         let parsed: Value = serde_json::from_slice(&info_resp.body).unwrap();
         assert_eq!(parsed.get("ok").and_then(Value::as_bool), Some(true));
         assert!(parsed.get("keys").and_then(Value::as_object).is_some());
+        assert_eq!(parsed.get("default_lang").and_then(Value::as_str), Some("en"));
+        assert_eq!(
+            parsed
+                .get("available_langs")
+                .and_then(Value::as_array)
+                .map(|a| a.len()),
+            Some(2)
+        );
     }
 }
