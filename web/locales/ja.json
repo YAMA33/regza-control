@@ -4,9 +4,7 @@
   "page.title": "REGZA Web リモコン",
 
   "topbar.led_title": "通信ステータス",
-  "topbar.profile_label": "操作対象のテレビ",
-  "topbar.status": "ステータス",
-  "topbar.status_title": "再生ステータスを取得",
+  "topbar.target_label": "操作対象のテレビ",
   "topbar.reload": "↻ 再読込",
   "topbar.reload_title": "regza_config.yaml とテレビ一覧を再読み込み",
   "topbar.pair": "+ ペアリング",
@@ -14,7 +12,7 @@
   "topbar.lang_label": "表示言語",
   "topbar.shortcuts_title": "キーボードショートカット",
 
-  "banner.no_profile": "ペアリング済みのテレビが見つかりません。「+ ペアリング」から REGZA と接続してください。",
+  "banner.no_target": "ペアリング済みのテレビが見つかりません。「+ ペアリング」から REGZA と接続してください。",
   "banner.start_pair": "ペアリングを開始",
 
   "handset.aria": "REGZA リモコン本体",
@@ -96,14 +94,15 @@
   "pair.host_label": "テレビの IP アドレスまたはホスト名",
   "pair.host_placeholder": "例: 192.168.1.10 / regza.local",
   "pair.port_label": "ポート番号",
-  "pair.filename_label": "保存ファイル名",
+  "pair.target_label": "ターゲット名",
+  "pair.target_placeholder": "例: living（空欄で default）",
   "pair.userid_label": "ユーザー ID（任意・空欄で自動生成）",
   "pair.userid_placeholder": "例: AA-BB-CC-DD-EE-01",
   "pair.cancel": "キャンセル",
   "pair.request_pin": "テレビに PIN を表示",
   "pair.connecting": "接続中...",
   "pair.hint_default": "テレビ画面に表示された 4 桁の PIN を入力してください。",
-  "pair.hint_target": "{host}:{port} の画面に表示された 4 桁の PIN を入力してください（保存先: {filename}）。",
+  "pair.hint_target": "{host}:{port} の画面に表示された 4 桁の PIN を入力してください（ターゲット名: {target}）。",
   "pair.pin_label": "4 桁の PIN",
   "pair.confirm": "ペアリング完了",
   "pair.verifying": "確認中...",
@@ -121,7 +120,7 @@
   "shortcuts.pause": "一時停止",
   "shortcuts.digits": "数字キー 1〜9",
 
-  "profile.unpaired": "未ペアリング",
+  "target.unpaired": "未ペアリング",
   "tooltip.key_missing": "{label} ({key}: regza_config.yaml に未定義)",
 
   "toast.reloaded": "設定を再読み込みしました（{count} キー）",
@@ -131,8 +130,7 @@
   "toast.sent_key": "送信: {key} ({code})",
   "toast.sent_raw": "RAW送信: {code}",
   "toast.error": "エラー: {error}",
-  "toast.status_failed": "ステータス取得失敗: {error}",
-  "toast.pair_success": "ペアリング完了: {profile}",
-  "toast.profile_switched": "切替: {profile}",
+  "toast.pair_success": "ペアリング完了: {target}",
+  "toast.target_switched": "切替: {target}",
   "toast.lang_switched": "言語を切り替えました: {lang}"
 }

@@ -117,14 +117,21 @@ sequenceDiagram
 
 ### 3.5 認証情報の保存形式（`regza_creds.yaml`）
 
-ペアリング成功後、認証情報は以下の YAML 形式で保存されます（互換性のため読み込み時は `host` の代わりに `ip` キーも認識します）。
+ペアリング成功後、複数台の認証情報はターゲット名ごとに以下の YAML 形式で 1 ファイルに保存されます。
 
 ```yaml
-creds:
-  host: 192.168.1.10
-  port: 4430
-  user_id: AA-BB-CC-DD-EE-01
-  password: <復号済みのパスワード>
+default: living
+targets:
+  living:
+    host: 192.168.1.10
+    port: 4430
+    user_id: AA-BB-CC-DD-EE-01
+    password: <復号済みのパスワード>
+  bedroom:
+    host: 192.168.1.11
+    port: 4430
+    user_id: AA-BB-CC-DD-EE-02
+    password: <復号済みのパスワード>
 ```
 
 ---

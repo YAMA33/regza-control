@@ -779,21 +779,6 @@ html[lang="en"] .rocker-label {
   text-transform: uppercase;
 }
 
-.status-box {
-  background: #0d111a;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.78rem;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 180px;
-  overflow-y: auto;
-  color: #cbd5e1;
-}
-
 .log-list {
   list-style: none;
   margin: 0;

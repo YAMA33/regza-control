@@ -69,6 +69,8 @@ Enter the 4-digit PIN displayed on the TV screen. Once paired, credentials are s
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | Target name to register (e.g. `living`, `bedroom`) | `REGZA_TARGET` env var, or interactive prompt (blank for `default`) |
+| `--default` | Set the newly paired target as the default target | Automatically set on first target |
 | `--host <HOST>` | TV IP address or hostname | `REGZA_HOST` / `REGZA_IP` env var, or interactive prompt |
 | `--port <PORT>` | TV HTTPS API port number | `4430` (or `REGZA_PORT` env var) |
 | `--user-id <USER_ID>` | Pairing user ID (**hyphen-separated MAC address format**, e.g. `AA-BB-CC-DD-EE-01`) | `REGZA_USER_ID` env var, or interactive prompt (blank to generate randomly) |
@@ -78,7 +80,7 @@ Enter the 4-digit PIN displayed on the TV screen. Once paired, credentials are s
 Example with all options:
 
 ```bash
-regza_control pair --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
+regza_control pair -t living --default --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
 ```
 
 ### 2. Remote Control & API Queries
@@ -107,19 +109,38 @@ regza_control get /v2/remote/support
 regza_control
 ```
 
-### 3. Switching Between Multiple REGZA TVs
+### 3. Managing & Switching Between Multiple REGZA TVs
 
-To control multiple REGZA TVs, save a separate credentials file for each TV using `-c` (or `--creds`) during pairing, and specify the corresponding file with `-c` when sending commands.
+Credentials for multiple REGZA TVs are stored together in a single `regza_creds.yaml` file under named targets. Assign a target name with `-t` (or `--target`) during pairing, and switch targets with `-t` (or the `REGZA_TARGET` environment variable).
 
 ```bash
-# Pair each TV with its own credentials file
-regza_control pair --host 192.168.1.10 -c living.yaml
-regza_control pair --host 192.168.1.11 -c bedroom.yaml
+# Pair multiple TVs into regza_creds.yaml under target names
+regza_control pair -t living --host 192.168.1.10
+regza_control pair -t bedroom --host 192.168.1.11
 
-# Switch target TVs using -c
-regza_control -c living.yaml power
-regza_control -c bedroom.yaml vol_up
+# Switch target TVs using -t (uses default target when omitted)
+regza_control power
+regza_control -t living power
+regza_control -t bedroom vol_up
+
+# List registered targets (* marks the default)
+regza_control target list
+
+# Show or switch the default target
+regza_control target default
+regza_control target default bedroom
+
+# Remove a target
+regza_control target remove bedroom
 ```
+
+#### `target` Subcommands
+
+| Command | Aliases | Description |
+| :--- | :--- | :--- |
+| `regza_control target list` | `ls` (or omit) | List registered targets |
+| `regza_control target default [<NAME>]` | `use` | Show or switch the default target |
+| `regza_control target remove <NAME>` | `rm`, `delete` | Remove a target from the credentials file |
 
 ### 4. Built-in Web GUI Remote
 
@@ -155,6 +176,7 @@ regza_control webui --lang en
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | Target TV name in the credentials file (or `REGZA_TARGET` env var) | `default` in `regza_creds.yaml` |
 | `-c, --creds <PATH>` | Path to the credentials file | `regza_creds.yaml` |
 | `--config <PATH>` | Path to the key map configuration file | `regza_config.yaml` |
 | `-h, --help` | Show help | — |

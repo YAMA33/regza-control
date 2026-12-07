@@ -117,14 +117,21 @@ The decrypted plaintext (typically a 32-character ASCII string) is the password 
 
 ### 3.5 Credentials File Format (`regza_creds.yaml`)
 
-Upon successful pairing, credentials are saved in YAML format (for backward compatibility, `ip` is also accepted as a fallback for `host` when reading):
+Upon successful pairing, credentials for one or more TVs are stored in a single YAML file keyed by target name:
 
 ```yaml
-creds:
-  host: 192.168.1.10
-  port: 4430
-  user_id: AA-BB-CC-DD-EE-01
-  password: <decrypted password>
+default: living
+targets:
+  living:
+    host: 192.168.1.10
+    port: 4430
+    user_id: AA-BB-CC-DD-EE-01
+    password: <decrypted password>
+  bedroom:
+    host: 192.168.1.11
+    port: 4430
+    user_id: AA-BB-CC-DD-EE-02
+    password: <decrypted password>
 ```
 
 ---

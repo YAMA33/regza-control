@@ -1,6 +1,6 @@
 use crate::config::{
-    format_url_host, load_creds, load_key_map, resolve_input_path, Creds, DEFAULT_CONFIG_FILENAME,
-    DEFAULT_CREDS_FILENAME,
+    format_url_host, load_creds_file, load_key_map, resolve_input_path, Creds,
+    DEFAULT_CONFIG_FILENAME, DEFAULT_CREDS_FILENAME,
 };
 use crate::http_client::{build_client, get_with_digest, DigestCredentials};
 use anyhow::{bail, Result};
@@ -27,19 +27,21 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
     keys.sort_unstable();
 
     println!("Usage:");
-    println!("  regza_control pair [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]");
-    println!("  regza_control webui [--bind <addr>] [--port <port>] [--open] [--lang <auto|ja|en>] [--web-dir <dir>]");
-    println!("  regza_control [-c <credentials-file>] [--config <config-file>] <command>");
-    println!("  regza_control [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
-    println!("  regza_control [-c <credentials-file>] raw <key code, e.g. 40BF0F>");
-    println!("  regza_control [-c <credentials-file>] get <v2 path, e.g. /v2/remote/support>");
+    println!("  regza_control pair [-t <target>] [--default] [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]");
+    println!("  regza_control target [list | default [<target>] | remove <target>]");
+    println!("  regza_control webui [-t <target>] [--bind <addr>] [--port <port>] [--open] [--lang <auto|ja|en>] [--web-dir <dir>]");
+    println!("  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] <command>");
+    println!("  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
+    println!("  regza_control [-t <target>] [-c <credentials-file>] raw <key code, e.g. 40BF0F>");
+    println!("  regza_control [-t <target>] [-c <credentials-file>] get <v2 path, e.g. /v2/remote/support>");
     println!();
     println!("Options:");
+    println!("  -t, --target <NAME>  Target TV name in the credentials file (or REGZA_TARGET env var)");
     println!("  -c, --creds <PATH>   Path to the credentials file (default: {DEFAULT_CREDS_FILENAME})");
     println!("  --config <PATH>      Path to the config file (default: {DEFAULT_CONFIG_FILENAME})");
     println!();
     println!(
-        "Available commands: {}, hdmi <1-4>, support, status, pair, webui",
+        "Available commands: {}, hdmi <1-4>, support, status, pair, target, webui",
         keys.join(", ")
     );
 }
@@ -53,17 +55,20 @@ pub fn show_usage(config_arg: Option<&Path>) -> Result<()> {
 
 pub fn run_remote(
     creds_arg: Option<&Path>,
+    target_arg: Option<&str>,
     config_arg: Option<&Path>,
     action: RemoteAction,
 ) -> Result<()> {
     let config_path = resolve_input_path(config_arg, DEFAULT_CONFIG_FILENAME);
     let creds_path = resolve_input_path(creds_arg, DEFAULT_CREDS_FILENAME);
 
-    let creds = load_creds(&creds_path, creds_arg.is_none())?;
+    let creds_file = load_creds_file(&creds_path, creds_arg.is_none())?;
+    let (target_name, creds) = creds_file.select_target(target_arg)?;
     let host = match creds.target_host() {
         Some(h) => h,
         None => bail!(
-            "Credentials file does not contain a target host (host / ip): {}",
+            "Target '{}' in credentials file does not contain a host: {}",
+            target_name,
             creds_path.display()
         ),
     };
@@ -105,7 +110,7 @@ pub fn run_remote(
         }
         RemoteAction::Hdmi(num) => {
             if !matches!(num.as_str(), "1" | "2" | "3" | "4") {
-                bail!("Usage: regza_control [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
+                bail!("Usage: regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
             }
             let key_map = load_key_map(&config_path)?;
             let hdmi_key = format!("hdmi{num}");
@@ -168,29 +173,6 @@ pub fn execute_key(
     };
     let resp = execute_raw(creds, &key_code)?;
     Ok((key_code, resp))
-}
-
-pub fn execute_get(creds: &Creds, raw_path: &str) -> Result<ApiResponse> {
-    let host = match creds.target_host() {
-        Some(h) => h,
-        None => bail!("Credentials do not contain a target host (host / ip)"),
-    };
-    let base_url = format!("https://{}:{}", format_url_host(host), creds.port);
-    let auth = DigestCredentials {
-        user_id: &creds.user_id,
-        password: &creds.password,
-    };
-    let client = build_client(5)?;
-    let path = if raw_path.starts_with('/') {
-        raw_path.to_string()
-    } else {
-        format!("/{raw_path}")
-    };
-    let url = format!("{base_url}{path}");
-    let resp = get_with_digest(&client, &url, &auth)?;
-    let status = resp.status().as_u16();
-    let body = resp.text().unwrap_or_default();
-    Ok(ApiResponse { status, body })
 }
 
 fn send_key(

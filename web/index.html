@@ -15,10 +15,9 @@
 
     <div class="topbar-controls">
       <div class="profile-select-wrap">
-        <label for="profile-select" class="sr-only" data-i18n="topbar.profile_label">操作対象のテレビ</label>
-        <select id="profile-select" title="操作対象のテレビ" data-i18n-title="topbar.profile_label"></select>
+        <label for="target-select" class="sr-only" data-i18n="topbar.target_label">操作対象のテレビ</label>
+        <select id="target-select" title="操作対象のテレビ" data-i18n-title="topbar.target_label"></select>
       </div>
-      <button type="button" class="btn-outline" id="btn-status" title="再生ステータスを取得" data-i18n="topbar.status" data-i18n-title="topbar.status_title">ステータス</button>
       <button type="button" class="btn-outline" id="btn-reload" title="regza_config.yaml とテレビ一覧を再読み込み" data-i18n="topbar.reload" data-i18n-title="topbar.reload_title">↻ 再読込</button>
       <button type="button" class="btn-primary" id="btn-open-pair" title="新しい REGZA とペアリング" data-i18n="topbar.pair" data-i18n-title="topbar.pair_title">+ ペアリング</button>
       <div class="lang-select-wrap">
@@ -32,8 +31,8 @@
     </div>
   </header>
 
-  <div id="no-profile-banner" class="banner hidden">
-    <span data-i18n="banner.no_profile">ペアリング済みのテレビが見つかりません。「+ ペアリング」から REGZA と接続してください。</span>
+  <div id="no-target-banner" class="banner hidden">
+    <span data-i18n="banner.no_target">ペアリング済みのテレビが見つかりません。「+ ペアリング」から REGZA と接続してください。</span>
     <button type="button" class="btn-primary btn-sm" id="btn-banner-pair" data-i18n="banner.start_pair">ペアリングを開始</button>
   </div>
 
@@ -234,7 +233,6 @@
           <input type="text" id="raw-input" placeholder="例: 40BF0F" data-i18n-placeholder="raw.placeholder" maxlength="16" autocomplete="off" />
           <button type="submit" class="btn-outline" data-i18n="raw.send">送信</button>
         </form>
-        <div id="status-output" class="status-box hidden"></div>
         <ul id="log-list" class="log-list" aria-live="polite"></ul>
       </section>
     </div>
@@ -263,8 +261,8 @@
             <input type="number" id="pair-port" value="4430" min="1" max="65535" />
           </div>
           <div class="field">
-            <label for="pair-filename" data-i18n="pair.filename_label">保存ファイル名</label>
-            <input type="text" id="pair-filename" placeholder="regza_creds.yaml" />
+            <label for="pair-target" data-i18n="pair.target_label">ターゲット名</label>
+            <input type="text" id="pair-target" placeholder="例: living（空欄で default）" data-i18n-placeholder="pair.target_placeholder" />
           </div>
         </div>
         <div class="field">

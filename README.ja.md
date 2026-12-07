@@ -69,6 +69,8 @@ regza_control pair --host regza.local
 
 | オプション | 説明 | デフォルト |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | 登録するターゲット名（例: `living`、`bedroom`） | 環境変数 `REGZA_TARGET`、または対話入力（空欄で `default`） |
+| `--default` | ペアリングしたターゲットをデフォルトに設定する | 初回登録時は自動でデフォルト設定 |
 | `--host <HOST>` | テレビの IP アドレスまたはホスト名 | 環境変数 `REGZA_HOST` / `REGZA_IP`、または対話入力 |
 | `--port <PORT>` | テレビの HTTPS API ポート番号 | `4430`（または環境変数 `REGZA_PORT`） |
 | `--user-id <USER_ID>` | ペアリング用ユーザー ID（**ハイフン区切りの MAC アドレス形式を指定**、例: `AA-BB-CC-DD-EE-01`） | 環境変数 `REGZA_USER_ID`、または対話入力（空欄でランダム生成） |
@@ -78,7 +80,7 @@ regza_control pair --host regza.local
 全オプションを指定する例:
 
 ```bash
-regza_control pair --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
+regza_control pair -t living --default --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
 ```
 
 ### 2. リモコン操作・API 照会
@@ -107,19 +109,38 @@ regza_control get /v2/remote/support
 regza_control
 ```
 
-### 3. 複数の REGZA を切り替えて操作する
+### 3. 複数の REGZA を切り替えて操作・管理する
 
-複数の REGZA テレビを操作する場合は、ペアリング時に `-c`（または `--creds`）オプションでテレビごとに別々のクレデンシャル定義ファイルを作成し、操作時に `-c` でファイルを指定して切り替えます。
+複数の REGZA テレビの認証情報は単一の `regza_creds.yaml` 内にターゲット名ごとにまとめて保存できます。ペアリング時に `-t`（または `--target`）で名前を付けて登録し、操作時に `-t`（または環境変数 `REGZA_TARGET`）で切り替えます。
 
 ```bash
-# テレビごとに別のクレデンシャルファイルを作成してペアリング
-regza_control pair --host 192.168.1.10 -c living.yaml
-regza_control pair --host 192.168.1.11 -c bedroom.yaml
+# ターゲット名を付けて複数のテレビを regza_creds.yaml に登録
+regza_control pair -t living --host 192.168.1.10
+regza_control pair -t bedroom --host 192.168.1.11
 
-# -c オプションで操作対象のテレビを切り替え
-regza_control -c living.yaml power
-regza_control -c bedroom.yaml vol_up
+# -t オプションで操作対象のテレビを切り替え（省略時はデフォルトを使用）
+regza_control power
+regza_control -t living power
+regza_control -t bedroom vol_up
+
+# 登録済みターゲットの一覧表示（* がデフォルト）
+regza_control target list
+
+# デフォルトターゲットの確認・切り替え
+regza_control target default
+regza_control target default bedroom
+
+# ターゲットの削除
+regza_control target remove bedroom
 ```
+
+#### `target` サブコマンド一覧
+
+| コマンド | エイリアス | 説明 |
+| :--- | :--- | :--- |
+| `regza_control target list` | `ls`（省略可） | 登録済みターゲットの一覧を表示 |
+| `regza_control target default [<NAME>]` | `use` | デフォルトターゲットを表示・切り替え |
+| `regza_control target remove <NAME>` | `rm`, `delete` | 指定したターゲットを認証ファイルから削除 |
 
 ### 4. Web GUI リモコン（バイナリ内蔵）
 
@@ -155,6 +176,7 @@ regza_control webui --lang en
 
 | オプション | 説明 | デフォルト |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | 操作・登録対象のターゲット名（環境変数 `REGZA_TARGET` でも指定可） | `regza_creds.yaml` の `default` |
 | `-c, --creds <PATH>` | 認証情報ファイルのパス | `regza_creds.yaml` |
 | `--config <PATH>` | キーマップ定義ファイルのパス | `regza_config.yaml` |
 | `-h, --help` | ヘルプを表示 | — |

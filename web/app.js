@@ -1,11 +1,12 @@
 (() => {
-  const PROFILE_STORAGE_KEY = "regza_control_selected_profile";
+  const TARGET_STORAGE_KEY = "regza_control_selected_target";
   const LANG_STORAGE_KEY = "regza_control_lang";
   const SUPPORTED_LANGS = ["ja", "en"];
 
   const state = {
-    profiles: [],
-    activeProfile: null,
+    targets: [],
+    activeTarget: null,
+    serverActiveTarget: null,
     keys: {},
     toastTimer: null,
     lang: "ja",
@@ -18,10 +19,9 @@
 
   const els = {
     led: document.getElementById("led"),
-    profileSelect: document.getElementById("profile-select"),
+    targetSelect: document.getElementById("target-select"),
     langSelect: document.getElementById("lang-select"),
-    noProfileBanner: document.getElementById("no-profile-banner"),
-    btnStatus: document.getElementById("btn-status"),
+    noTargetBanner: document.getElementById("no-target-banner"),
     btnReload: document.getElementById("btn-reload"),
     btnOpenPair: document.getElementById("btn-open-pair"),
     btnBannerPair: document.getElementById("btn-banner-pair"),
@@ -32,7 +32,6 @@
     auxExtraPanel: document.getElementById("aux-extra-panel"),
     rawForm: document.getElementById("raw-form"),
     rawInput: document.getElementById("raw-input"),
-    statusOutput: document.getElementById("status-output"),
     logList: document.getElementById("log-list"),
     toast: document.getElementById("toast"),
     pairModal: document.getElementById("pair-modal"),
@@ -40,7 +39,7 @@
     pairStep2: document.getElementById("pair-step2"),
     pairHost: document.getElementById("pair-host"),
     pairPort: document.getElementById("pair-port"),
-    pairFilename: document.getElementById("pair-filename"),
+    pairTarget: document.getElementById("pair-target"),
     pairUserId: document.getElementById("pair-userid"),
     pairPin: document.getElementById("pair-pin"),
     pairHint: document.getElementById("pair-hint"),
@@ -174,7 +173,7 @@
         safeStorageSet(LANG_STORAGE_KEY, target);
       }
       applyTranslations();
-      renderProfiles(state.activeProfile);
+      renderTargets(state.activeTarget);
       syncKeysWithConfig();
       if (notify) {
         showToast(t("toast.lang_switched", { lang: t("meta.name") }));
@@ -222,10 +221,11 @@
     return data;
   }
 
-  async function loadInfo(preferredProfile = null, notify = false, isInitial = false) {
+  async function loadInfo(preferredTarget = null, notify = false, isInitial = false) {
     try {
       const data = await apiJson("/api/info");
-      state.profiles = data.profiles || [];
+      state.targets = data.targets || [];
+      state.serverActiveTarget = data.active_target || null;
       state.keys = data.keys || {};
       if (data.default_lang) {
         state.serverDefaultLang = data.default_lang;
@@ -238,7 +238,7 @@
         applyTranslations();
       }
 
-      renderProfiles(preferredProfile);
+      renderTargets(preferredTarget);
       syncKeysWithConfig();
       if (notify) {
         const count = Object.keys(state.keys).length;
@@ -333,37 +333,41 @@
     }
   }
 
-  function renderProfiles(preferredProfile = null) {
-    els.profileSelect.innerHTML = "";
+  function renderTargets(preferredTarget = null) {
+    els.targetSelect.innerHTML = "";
 
-    if (state.profiles.length === 0) {
+    if (state.targets.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = t("profile.unpaired");
-      els.profileSelect.appendChild(opt);
-      state.activeProfile = null;
-      els.noProfileBanner.classList.remove("hidden");
+      opt.textContent = t("target.unpaired");
+      els.targetSelect.appendChild(opt);
+      state.activeTarget = null;
+      els.noTargetBanner.classList.remove("hidden");
       setLed("");
       return;
     }
 
-    els.noProfileBanner.classList.add("hidden");
-    const saved = preferredProfile || safeStorageGet(PROFILE_STORAGE_KEY);
-    let selectedId = state.profiles[0].id;
-    if (saved && state.profiles.some((p) => p.id === saved)) {
-      selectedId = saved;
+    els.noTargetBanner.classList.add("hidden");
+    const saved = preferredTarget || safeStorageGet(TARGET_STORAGE_KEY);
+    let selectedName =
+      state.serverActiveTarget && state.targets.some((item) => item.name === state.serverActiveTarget)
+        ? state.serverActiveTarget
+        : state.targets[0].name;
+    if (saved && state.targets.some((item) => item.name === saved)) {
+      selectedName = saved;
     }
 
-    for (const p of state.profiles) {
+    for (const item of state.targets) {
       const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = `${p.name} (${p.host})`;
-      if (p.id === selectedId) opt.selected = true;
-      els.profileSelect.appendChild(opt);
+      opt.value = item.name;
+      const prefix = item.is_default && state.targets.length > 1 ? "★ " : "";
+      opt.textContent = `${prefix}${item.name} (${item.host})`;
+      if (item.name === selectedName) opt.selected = true;
+      els.targetSelect.appendChild(opt);
     }
 
-    state.activeProfile = selectedId;
-    safeStorageSet(PROFILE_STORAGE_KEY, selectedId);
+    state.activeTarget = selectedName;
+    safeStorageSet(TARGET_STORAGE_KEY, selectedName);
     setLed("ready");
   }
 
@@ -373,7 +377,7 @@
       return;
     }
 
-    if (!state.activeProfile) {
+    if (!state.activeTarget) {
       showToast(t("toast.pair_required"), true);
       openPairModal();
       return;
@@ -388,7 +392,7 @@
     try {
       const data = await apiJson("/api/key", {
         method: "POST",
-        body: JSON.stringify({ profile: state.activeProfile, key: keyName }),
+        body: JSON.stringify({ target: state.activeTarget, key: keyName }),
       });
       setLed("ready");
       showToast(t("toast.sent_key", { key: keyName, code: data.key_code }));
@@ -403,7 +407,7 @@
   async function sendRaw(rawCode) {
     const code = rawCode.trim().toUpperCase();
     if (!code) return;
-    if (!state.activeProfile) {
+    if (!state.activeTarget) {
       showToast(t("toast.pair_required"), true);
       openPairModal();
       return;
@@ -413,7 +417,7 @@
     try {
       const data = await apiJson("/api/key", {
         method: "POST",
-        body: JSON.stringify({ profile: state.activeProfile, raw: code }),
+        body: JSON.stringify({ target: state.activeTarget, raw: code }),
       });
       setLed("ready");
       showToast(t("toast.sent_raw", { code }));
@@ -422,29 +426,6 @@
       setLed("error");
       showToast(t("toast.error", { error: err.message }), true);
       appendLog(`RAW ${code} -> ERROR: ${err.message}`, true);
-    }
-  }
-
-  async function fetchStatus() {
-    if (!state.activeProfile) {
-      showToast(t("toast.pair_required"), true);
-      return;
-    }
-    setLed("sending");
-    try {
-      const q = encodeURIComponent(state.activeProfile);
-      const data = await apiJson(`/api/status?profile=${q}`);
-      setLed("ready");
-      const formatted = data.json
-        ? JSON.stringify(data.json, null, 2)
-        : data.body || "(empty)";
-      els.statusOutput.textContent = `HTTP ${data.status}\n${formatted}`;
-      els.statusOutput.classList.remove("hidden");
-      appendLog(`status -> HTTP ${data.status}`);
-    } catch (err) {
-      setLed("error");
-      showToast(t("toast.status_failed", { error: err.message }), true);
-      appendLog(`status -> ERROR: ${err.message}`, true);
     }
   }
 
@@ -484,13 +465,13 @@
           host: els.pairHost.value.trim(),
           port,
           user_id: els.pairUserId.value.trim() || null,
-          filename: els.pairFilename.value.trim() || null,
+          target: els.pairTarget.value.trim() || null,
         }),
       });
       state.pendingPairMeta = {
         host: data.host,
         port: data.port,
-        filename: data.filename,
+        target: data.target,
       };
       els.pairHint.textContent = t("pair.hint_target", state.pendingPairMeta);
       els.pairStep1.classList.add("hidden");
@@ -520,9 +501,9 @@
         body: JSON.stringify({ pin: els.pairPin.value.trim() }),
       });
       closePairModal(false);
-      showToast(t("toast.pair_success", { profile: data.profile }));
-      appendLog(`Paired ${data.host} -> ${data.profile}`);
-      await loadInfo(data.profile);
+      showToast(t("toast.pair_success", { target: data.target }));
+      appendLog(`Paired ${data.host} -> ${data.target}`);
+      await loadInfo(data.target);
     } catch (err) {
       els.pairError2.textContent = err.message;
       els.pairError2.classList.remove("hidden");
@@ -557,13 +538,13 @@
     sendKey(btn.dataset.key, btn);
   });
 
-  els.profileSelect.addEventListener("change", () => {
-    state.activeProfile = els.profileSelect.value || null;
-    if (state.activeProfile) {
-      safeStorageSet(PROFILE_STORAGE_KEY, state.activeProfile);
+  els.targetSelect.addEventListener("change", () => {
+    state.activeTarget = els.targetSelect.value || null;
+    if (state.activeTarget) {
+      safeStorageSet(TARGET_STORAGE_KEY, state.activeTarget);
       setLed("ready");
-      const label = els.profileSelect.options[els.profileSelect.selectedIndex].text;
-      showToast(t("toast.profile_switched", { profile: label }));
+      const label = els.targetSelect.options[els.targetSelect.selectedIndex].text;
+      showToast(t("toast.target_switched", { target: label }));
     }
   });
 
@@ -573,8 +554,7 @@
     });
   }
 
-  els.btnStatus.addEventListener("click", fetchStatus);
-  els.btnReload.addEventListener("click", () => loadInfo(state.activeProfile, true));
+  els.btnReload.addEventListener("click", () => loadInfo(state.activeTarget, true));
   els.btnOpenPair.addEventListener("click", openPairModal);
   els.btnBannerPair.addEventListener("click", openPairModal);
 

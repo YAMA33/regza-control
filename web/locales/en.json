@@ -4,9 +4,7 @@
   "page.title": "REGZA Web Remote",
 
   "topbar.led_title": "Connection status",
-  "topbar.profile_label": "Target TV",
-  "topbar.status": "Status",
-  "topbar.status_title": "Fetch playback status",
+  "topbar.target_label": "Target TV",
   "topbar.reload": "↻ Reload",
   "topbar.reload_title": "Reload regza_config.yaml and TV list",
   "topbar.pair": "+ Pair",
@@ -14,7 +12,7 @@
   "topbar.lang_label": "Language",
   "topbar.shortcuts_title": "Keyboard shortcuts",
 
-  "banner.no_profile": "No paired TV found. Click \"+ Pair\" to connect your REGZA TV.",
+  "banner.no_target": "No paired TV found. Click \"+ Pair\" to connect your REGZA TV.",
   "banner.start_pair": "Start Pairing",
 
   "handset.aria": "REGZA Remote Handset",
@@ -96,14 +94,15 @@
   "pair.host_label": "TV IP address or hostname",
   "pair.host_placeholder": "e.g. 192.168.1.10 / regza.local",
   "pair.port_label": "Port",
-  "pair.filename_label": "Credentials filename",
+  "pair.target_label": "Target name",
+  "pair.target_placeholder": "e.g. living (default if blank)",
   "pair.userid_label": "User ID (optional; auto-generated if blank)",
   "pair.userid_placeholder": "e.g. AA-BB-CC-DD-EE-01",
   "pair.cancel": "Cancel",
   "pair.request_pin": "Show PIN on TV",
   "pair.connecting": "Connecting...",
   "pair.hint_default": "Enter the 4-digit PIN displayed on your TV screen.",
-  "pair.hint_target": "Enter the 4-digit PIN shown on {host}:{port} (saving to: {filename}).",
+  "pair.hint_target": "Enter the 4-digit PIN shown on {host}:{port} (target: {target}).",
   "pair.pin_label": "4-digit PIN",
   "pair.confirm": "Complete Pairing",
   "pair.verifying": "Verifying...",
@@ -121,7 +120,7 @@
   "shortcuts.pause": "Pause",
   "shortcuts.digits": "Number keys 1–9",
 
-  "profile.unpaired": "Not paired",
+  "target.unpaired": "Not paired",
   "tooltip.key_missing": "{label} ({key}: not defined in regza_config.yaml)",
 
   "toast.reloaded": "Reloaded config ({count} keys)",
@@ -131,8 +130,7 @@
   "toast.sent_key": "Sent: {key} ({code})",
   "toast.sent_raw": "Sent RAW: {code}",
   "toast.error": "Error: {error}",
-  "toast.status_failed": "Failed to fetch status: {error}",
-  "toast.pair_success": "Pairing complete: {profile}",
-  "toast.profile_switched": "Switched to: {profile}",
+  "toast.pair_success": "Pairing complete: {target}",
+  "toast.target_switched": "Switched to: {target}",
   "toast.lang_switched": "Language switched to: {lang}"
 }

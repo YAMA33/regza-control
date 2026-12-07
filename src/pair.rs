@@ -1,6 +1,7 @@
 use crate::config::{
-    format_url_host, normalize_host, resolve_output_path, save_creds, Creds,
-    DEFAULT_CREDS_FILENAME,
+    format_url_host, load_creds_file_optional, normalize_host, resolve_input_path,
+    upsert_target_in_file, validate_target_name, Creds, DEFAULT_CREDS_FILENAME,
+    DEFAULT_TARGET_NAME,
 };
 use crate::crypto::{decrypt_password, generate_user_id};
 use crate::http_client::{build_client, post_empty_with_digest, post_form, DigestCredentials};
@@ -13,6 +14,8 @@ use std::sync::{Arc, Mutex};
 
 pub struct PairOptions {
     pub creds_path: Option<PathBuf>,
+    pub target: Option<String>,
+    pub set_default: bool,
     pub host: Option<String>,
     pub port: u16,
     pub user_id: Option<String>,
@@ -20,6 +23,8 @@ pub struct PairOptions {
 
 #[derive(Debug, Clone)]
 pub struct PendingPair {
+    pub target: String,
+    pub set_default: bool,
     pub host: String,
     pub port: u16,
     pub user_id: String,
@@ -31,11 +36,14 @@ pub struct PendingPair {
 }
 
 pub fn start_pairing(
+    raw_target: &str,
+    set_default: bool,
     raw_host: &str,
     port: u16,
     raw_user_id: Option<&str>,
     creds_path: PathBuf,
 ) -> Result<PendingPair> {
+    let target = validate_target_name(raw_target)?;
     let host = normalize_host(raw_host);
     if host.is_empty() {
         bail!("No target host was specified.");
@@ -69,6 +77,8 @@ pub fn start_pairing(
         .to_string();
 
     Ok(PendingPair {
+        target,
+        set_default,
         host,
         port,
         user_id,
@@ -111,13 +121,17 @@ pub fn confirm_pairing(pending: &PendingPair, pin: &str) -> Result<Creds> {
     }
 
     let creds = Creds {
-        host: Some(pending.host.clone()),
-        ip: None,
+        host: pending.host.clone(),
         port: pending.port,
         user_id: pending.user_id.clone(),
         password,
     };
-    save_creds(&pending.creds_path, &creds)?;
+    upsert_target_in_file(
+        &pending.creds_path,
+        &pending.target,
+        creds.clone(),
+        pending.set_default,
+    )?;
     Ok(creds)
 }
 
@@ -165,11 +179,33 @@ fn request_pin(
 }
 
 pub fn run_pair(opts: PairOptions) -> Result<()> {
-    let creds_path = resolve_output_path(opts.creds_path.as_deref(), DEFAULT_CREDS_FILENAME);
+    let creds_path = resolve_input_path(opts.creds_path.as_deref(), DEFAULT_CREDS_FILENAME);
     let port = opts.port;
 
-    if creds_path.exists() {
-        println!("Credentials file already exists: {}", creds_path.display());
+    let target = if let Some(t) = opts.target {
+        validate_target_name(&t)?
+    } else {
+        let default_target = env::var("REGZA_TARGET")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| DEFAULT_TARGET_NAME.to_string());
+        let entered = prompt_line(&format!(
+            "Enter the target name (e.g. living) [{default_target}]: "
+        ))?;
+        if entered.is_empty() {
+            validate_target_name(&default_target)?
+        } else {
+            validate_target_name(&entered)?
+        }
+    };
+
+    let existing_file = load_creds_file_optional(&creds_path)?;
+    if existing_file.targets.contains_key(&target) {
+        println!(
+            "Target '{target}' already exists in {}.",
+            creds_path.display()
+        );
         let ans = prompt_line("Overwrite it? [y/N]: ")?.to_lowercase();
         if ans != "y" && ans != "yes" {
             println!("Cancelled.");
@@ -255,7 +291,7 @@ pub fn run_pair(opts: PairOptions) -> Result<()> {
     });
 
     let client = build_client(5)?;
-    println!("Target REGZA: {base_url} (user_id={user_id})");
+    println!("Target REGZA [{target}]: {base_url} (user_id={user_id})");
 
     let data = request_pin(&client, &req_url, &cancel_url, &user_id)?;
     if data.get("status").and_then(Value::as_i64) != Some(0) {
@@ -310,15 +346,19 @@ pub fn run_pair(opts: PairOptions) -> Result<()> {
     }
 
     let creds = Creds {
-        host: Some(host),
-        ip: None,
+        host,
         port,
         user_id: user_id.clone(),
         password: password.clone(),
     };
-    save_creds(&creds_path, &creds)?;
+    let updated = upsert_target_in_file(&creds_path, &target, creds, opts.set_default)?;
+    let default_note = if updated.default.as_deref() == Some(target.as_str()) {
+        " (default)"
+    } else {
+        ""
+    };
     println!(
-        "\nPairing successful. Credentials saved to: {}",
+        "\nPairing successful. Saved target '{target}'{default_note} to: {}",
         creds_path.display()
     );
 

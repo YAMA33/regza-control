@@ -1,13 +1,13 @@
 use crate::config::{
-    exe_dir, load_creds, load_key_map_or_embedded, Creds, DEFAULT_CREDS_FILENAME, DEFAULT_PORT,
+    load_creds_file, load_key_map_or_embedded, resolve_input_path, Creds, DEFAULT_CREDS_FILENAME,
+    DEFAULT_PORT, DEFAULT_TARGET_NAME,
 };
 use crate::pair::{cancel_pairing, confirm_pairing, start_pairing, PendingPair};
-use crate::remote::{execute_get, execute_key, execute_raw};
+use crate::remote::{execute_key, execute_raw};
 use anyhow::{bail, Context, Result};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -55,6 +55,7 @@ pub struct ServeOptions {
     pub bind: String,
     pub port: u16,
     pub creds_path: Option<PathBuf>,
+    pub initial_target: Option<String>,
     pub config_path: Option<PathBuf>,
     pub web_dir: Option<PathBuf>,
     pub open_browser: bool,
@@ -62,17 +63,18 @@ pub struct ServeOptions {
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct ProfileInfo {
-    id: String,
+struct TargetInfo {
     name: String,
     host: String,
     port: u16,
+    is_default: bool,
     #[serde(skip_serializing)]
     creds: Creds,
 }
 
 struct AppState {
     explicit_creds: Option<PathBuf>,
+    initial_target: Option<String>,
     explicit_config: Option<PathBuf>,
     web_dir: Option<PathBuf>,
     default_lang: UiLang,
@@ -82,7 +84,6 @@ struct AppState {
 struct HttpRequest {
     method: String,
     path: String,
-    query: HashMap<String, String>,
     body: Vec<u8>,
 }
 
@@ -164,6 +165,7 @@ pub fn run_serve(opts: ServeOptions) -> Result<()> {
 
     let state = Arc::new(AppState {
         explicit_creds: opts.creds_path,
+        initial_target: opts.initial_target,
         explicit_config: opts.config_path,
         web_dir: opts.web_dir,
         default_lang: opts.default_lang,
@@ -226,12 +228,8 @@ fn parse_http_request(stream: &mut TcpStream) -> Result<Option<HttpRequest>> {
     let method = parts[0].to_uppercase();
     let target = parts[1];
 
-    let (raw_path, raw_query) = match target.split_once('?') {
-        Some((p, q)) => (p, Some(q)),
-        None => (target, None),
-    };
+    let raw_path = target.split_once('?').map(|(p, _)| p).unwrap_or(target);
     let path = percent_decode(raw_path);
-    let query = raw_query.map(parse_query_string).unwrap_or_default();
 
     let mut content_length: usize = 0;
     loop {
@@ -256,12 +254,7 @@ fn parse_http_request(stream: &mut TcpStream) -> Result<Option<HttpRequest>> {
         reader.read_exact(&mut body)?;
     }
 
-    Ok(Some(HttpRequest {
-        method,
-        path,
-        query,
-        body,
-    }))
+    Ok(Some(HttpRequest { method, path, body }))
 }
 
 fn write_http_response(stream: &mut TcpStream, resp: &HttpResponse) -> Result<()> {
@@ -306,8 +299,6 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         ),
         ("GET", "/api/info") => handle_api_info(state),
         ("POST", "/api/key") => handle_api_key(req, state),
-        ("GET", "/api/status") => handle_api_tv_get(req, state, "/v2/remote/play/status"),
-        ("GET", "/api/support") => handle_api_tv_get(req, state, "/v2/remote/support"),
         ("POST", "/api/pair/start") => handle_pair_start(req, state),
         ("POST", "/api/pair/confirm") => handle_pair_confirm(req, state),
         ("POST", "/api/pair/cancel") => handle_pair_cancel(state),
@@ -338,15 +329,26 @@ fn handle_api_info(state: &AppState) -> HttpResponse {
         Ok(map) => map,
         Err(err) => return HttpResponse::error(500, format!("{err:#}")),
     };
-    let profiles = discover_profiles(state.explicit_creds.as_deref());
-    let active_profile = profiles.first().map(|p| p.id.clone());
+    let (targets, default_target) = match load_targets(state.explicit_creds.as_deref()) {
+        Ok(res) => res,
+        Err(err) => return HttpResponse::error(500, format!("{err:#}")),
+    };
+
+    let active_target = state
+        .initial_target
+        .as_deref()
+        .filter(|req| targets.iter().any(|t| t.name == *req))
+        .map(str::to_string)
+        .or_else(|| default_target.clone())
+        .or_else(|| targets.first().map(|t| t.name.clone()));
 
     HttpResponse::json(
         200,
         &json!({
             "ok": true,
-            "profiles": profiles,
-            "active_profile": active_profile,
+            "targets": targets,
+            "default_target": default_target,
+            "active_target": active_target,
             "keys": key_map,
             "default_lang": state.default_lang.as_str(),
             "available_langs": ["ja", "en"],
@@ -356,7 +358,7 @@ fn handle_api_info(state: &AppState) -> HttpResponse {
 
 #[derive(Deserialize)]
 struct KeyRequest {
-    profile: Option<String>,
+    target: Option<String>,
     key: Option<String>,
     raw: Option<String>,
 }
@@ -367,14 +369,19 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
         Err(err) => return HttpResponse::error(400, format!("Invalid JSON body: {err}")),
     };
 
-    let profile = match select_profile(state.explicit_creds.as_deref(), payload.profile.as_deref())
-    {
-        Ok(p) => p,
+    let requested_target = payload
+        .target
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or(state.initial_target.as_deref());
+    let target = match select_target(state.explicit_creds.as_deref(), requested_target) {
+        Ok(t) => t,
         Err(err) => return HttpResponse::error(400, format!("{err:#}")),
     };
 
     if let Some(raw_code) = payload.raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        return match execute_raw(&profile.creds, raw_code) {
+        return match execute_raw(&target.creds, raw_code) {
             Ok(resp) => HttpResponse::json(
                 200,
                 &json!({
@@ -382,7 +389,7 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
                     "status": resp.status,
                     "body": resp.body,
                     "key_code": raw_code.to_uppercase(),
-                    "profile": profile.id,
+                    "target": target.name,
                 }),
             ),
             Err(err) => HttpResponse::error(502, format!("{err:#}")),
@@ -398,7 +405,7 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
         Err(err) => return HttpResponse::error(500, format!("{err:#}")),
     };
 
-    match execute_key(&profile.creds, &key_map, key_name) {
+    match execute_key(&target.creds, &key_map, key_name) {
         Ok((key_code, resp)) => HttpResponse::json(
             200,
             &json!({
@@ -407,44 +414,20 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
                 "body": resp.body,
                 "key": key_name.to_lowercase(),
                 "key_code": key_code,
-                "profile": profile.id,
+                "target": target.name,
             }),
         ),
         Err(err) => HttpResponse::error(502, format!("{err:#}")),
     }
 }
 
-fn handle_api_tv_get(req: &HttpRequest, state: &AppState, tv_path: &str) -> HttpResponse {
-    let profile_id = req.query.get("profile").map(String::as_str);
-    let profile = match select_profile(state.explicit_creds.as_deref(), profile_id) {
-        Ok(p) => p,
-        Err(err) => return HttpResponse::error(400, format!("{err:#}")),
-    };
-
-    match execute_get(&profile.creds, tv_path) {
-        Ok(resp) => {
-            let parsed_json: Option<Value> = serde_json::from_str(&resp.body).ok();
-            HttpResponse::json(
-                200,
-                &json!({
-                    "ok": resp.status < 400,
-                    "status": resp.status,
-                    "body": resp.body,
-                    "json": parsed_json,
-                    "profile": profile.id,
-                }),
-            )
-        }
-        Err(err) => HttpResponse::error(502, format!("{err:#}")),
-    }
-}
-
 #[derive(Deserialize)]
 struct PairStartRequest {
+    target: Option<String>,
+    set_default: Option<bool>,
     host: String,
     port: Option<u16>,
     user_id: Option<String>,
-    filename: Option<String>,
 }
 
 fn handle_pair_start(req: &HttpRequest, state: &AppState) -> HttpResponse {
@@ -453,13 +436,13 @@ fn handle_pair_start(req: &HttpRequest, state: &AppState) -> HttpResponse {
         Err(err) => return HttpResponse::error(400, format!("Invalid JSON body: {err}")),
     };
 
-    let creds_path = match resolve_pair_output_path(
-        state.explicit_creds.as_deref(),
-        payload.filename.as_deref(),
-    ) {
-        Ok(p) => p,
-        Err(err) => return HttpResponse::error(400, format!("{err:#}")),
-    };
+    let target_name = payload
+        .target
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_TARGET_NAME);
+    let creds_path = resolve_creds_path(state.explicit_creds.as_deref());
 
     // Cancel any existing pending pairing session first.
     if let Ok(mut guard) = state.pending_pair.lock() {
@@ -470,18 +453,20 @@ fn handle_pair_start(req: &HttpRequest, state: &AppState) -> HttpResponse {
 
     let port = payload.port.unwrap_or(DEFAULT_PORT);
     match start_pairing(
+        target_name,
+        payload.set_default.unwrap_or(false),
         &payload.host,
         port,
         payload.user_id.as_deref(),
-        creds_path.clone(),
+        creds_path,
     ) {
         Ok(pending) => {
             let resp_json = json!({
                 "ok": true,
+                "target": pending.target,
                 "host": pending.host,
                 "port": pending.port,
                 "user_id": pending.user_id,
-                "filename": pending.creds_path.file_name().and_then(|s| s.to_str()).unwrap_or(DEFAULT_CREDS_FILENAME),
             });
             if let Ok(mut guard) = state.pending_pair.lock() {
                 *guard = Some(pending);
@@ -517,17 +502,11 @@ fn handle_pair_confirm(req: &HttpRequest, state: &AppState) -> HttpResponse {
             if let Ok(mut guard) = state.pending_pair.lock() {
                 *guard = None;
             }
-            let profile_id = pending
-                .creds_path
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or(DEFAULT_CREDS_FILENAME)
-                .to_string();
             HttpResponse::json(
                 200,
                 &json!({
                     "ok": true,
-                    "profile": profile_id,
+                    "target": pending.target,
                     "host": creds.target_host(),
                     "port": creds.port,
                 }),
@@ -546,140 +525,59 @@ fn handle_pair_cancel(state: &AppState) -> HttpResponse {
     HttpResponse::json(200, &json!({ "ok": true }))
 }
 
-fn resolve_pair_output_path(
-    explicit_creds: Option<&Path>,
-    raw_filename: Option<&str>,
-) -> Result<PathBuf> {
-    let trimmed = raw_filename.map(str::trim).filter(|s| !s.is_empty());
-    if let Some(name) = trimmed {
-        if name.contains('/') || name.contains('\\') || name.contains("..") {
-            bail!("Filename must not contain path separators or '..'");
-        }
-        let final_name = if name.ends_with(".yaml") || name.ends_with(".yml") {
-            name.to_string()
-        } else {
-            format!("{name}.yaml")
-        };
-        return Ok(PathBuf::from(final_name));
-    }
-    if let Some(explicit) = explicit_creds {
-        return Ok(explicit.to_path_buf());
-    }
-    Ok(PathBuf::from(DEFAULT_CREDS_FILENAME))
+fn resolve_creds_path(explicit_creds: Option<&Path>) -> PathBuf {
+    resolve_input_path(explicit_creds, DEFAULT_CREDS_FILENAME)
 }
 
-fn discover_profiles(explicit_creds: Option<&Path>) -> Vec<ProfileInfo> {
-    let mut profiles = Vec::new();
-    let mut seen_paths: HashSet<PathBuf> = HashSet::new();
-
-    if let Some(explicit) = explicit_creds {
-        if explicit.exists() {
-            if let Some(profile) = try_load_profile(explicit) {
-                let canon = fs::canonicalize(explicit).unwrap_or_else(|_| explicit.to_path_buf());
-                seen_paths.insert(canon);
-                profiles.push(profile);
-            }
-        }
+fn load_targets(explicit_creds: Option<&Path>) -> Result<(Vec<TargetInfo>, Option<String>)> {
+    let creds_path = resolve_creds_path(explicit_creds);
+    if !creds_path.exists() {
+        return Ok((Vec::new(), None));
     }
 
-    let mut search_dirs: Vec<PathBuf> = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        search_dirs.push(cwd);
-    }
-    if let Some(ed) = exe_dir() {
-        if !search_dirs.contains(&ed) {
-            search_dirs.push(ed);
-        }
-    }
+    let file = load_creds_file(&creds_path, explicit_creds.is_none())?;
+    let default_target = file.effective_default_name().map(str::to_string);
 
-    let mut discovered: Vec<ProfileInfo> = Vec::new();
-    for dir in search_dirs {
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if !path.is_file() {
-                continue;
-            }
-            let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-                continue;
-            };
-            if !ext.eq_ignore_ascii_case("yaml") && !ext.eq_ignore_ascii_case("yml") {
-                continue;
-            }
-            let canon = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-            if seen_paths.contains(&canon) {
-                continue;
-            }
-            if let Some(profile) = try_load_profile(&path) {
-                seen_paths.insert(canon);
-                discovered.push(profile);
-            }
-        }
-    }
+    let targets = file
+        .targets
+        .into_iter()
+        .filter_map(|(name, creds)| {
+            let host = creds.target_host()?.to_string();
+            let port = creds.port;
+            let is_default = default_target.as_deref() == Some(name.as_str());
+            Some(TargetInfo {
+                name,
+                host,
+                port,
+                is_default,
+                creds,
+            })
+        })
+        .collect();
 
-    // Sort discovered profiles: regza_creds.yaml first, then alphabetically.
-    discovered.sort_by(|a, b| {
-        let a_default = a.id.eq_ignore_ascii_case(DEFAULT_CREDS_FILENAME);
-        let b_default = b.id.eq_ignore_ascii_case(DEFAULT_CREDS_FILENAME);
-        b_default.cmp(&a_default).then_with(|| a.id.cmp(&b.id))
-    });
-
-    profiles.extend(discovered);
-    profiles
+    Ok((targets, default_target))
 }
 
-fn try_load_profile(path: &Path) -> Option<ProfileInfo> {
-    let creds = load_creds(path, false).ok()?;
-    let host = creds.target_host()?.to_string();
-    let id = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or(DEFAULT_CREDS_FILENAME)
-        .to_string();
-    let name = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or(&id)
-        .to_string();
-
-    Some(ProfileInfo {
-        id,
-        name,
-        host,
-        port: creds.port,
-        creds,
-    })
-}
-
-fn select_profile(explicit_creds: Option<&Path>, requested_id: Option<&str>) -> Result<ProfileInfo> {
-    let profiles = discover_profiles(explicit_creds);
-    if profiles.is_empty() {
+fn select_target(explicit_creds: Option<&Path>, requested_name: Option<&str>) -> Result<TargetInfo> {
+    let creds_path = resolve_creds_path(explicit_creds);
+    if !creds_path.exists() {
         bail!("No paired TV credentials found. Use the Pair button to pair a REGZA TV first.");
     }
-    if let Some(req_id) = requested_id.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some(found) = profiles.into_iter().find(|p| p.id == req_id) {
-            return Ok(found);
-        }
-        bail!("Unknown TV profile: {req_id}");
-    }
-    Ok(profiles.into_iter().next().unwrap())
-}
 
-fn parse_query_string(query: &str) -> HashMap<String, String> {
-    let mut map = HashMap::new();
-    for pair in query.split('&') {
-        if pair.is_empty() {
-            continue;
-        }
-        let (k, v) = match pair.split_once('=') {
-            Some((k, v)) => (k, v),
-            None => (pair, ""),
-        };
-        map.insert(percent_decode(k), percent_decode(v));
-    }
-    map
+    let file = load_creds_file(&creds_path, explicit_creds.is_none())?;
+    let default_target = file.effective_default_name().map(str::to_string);
+    let (name, creds) = file.select_target(requested_name)?;
+    let host = creds
+        .target_host()
+        .context("Selected target does not contain a host")?
+        .to_string();
+    Ok(TargetInfo {
+        name: name.to_string(),
+        host,
+        port: creds.port,
+        is_default: default_target.as_deref() == Some(name),
+        creds: creds.clone(),
+    })
 }
 
 fn percent_decode(input: &str) -> String {
@@ -722,27 +620,8 @@ fn hex_val(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_parse_query_string() {
-        let q = parse_query_string("profile=living_room.yaml&foo=bar+baz%201");
-        assert_eq!(q.get("profile").map(String::as_str), Some("living_room.yaml"));
-        assert_eq!(q.get("foo").map(String::as_str), Some("bar baz 1"));
-    }
-
-    #[test]
-    fn test_resolve_pair_output_path_sanitization() {
-        assert_eq!(
-            resolve_pair_output_path(None, Some("bedroom")).unwrap(),
-            PathBuf::from("bedroom.yaml")
-        );
-        assert_eq!(
-            resolve_pair_output_path(None, Some("living.yaml")).unwrap(),
-            PathBuf::from("living.yaml")
-        );
-        assert!(resolve_pair_output_path(None, Some("../evil.yaml")).is_err());
-        assert!(resolve_pair_output_path(None, Some("a/b.yaml")).is_err());
-    }
+    use crate::config::{save_creds_file, CredsFile};
+    use std::collections::{HashMap, HashSet};
 
     #[test]
     fn test_embedded_assets_non_empty() {
@@ -779,9 +658,37 @@ mod tests {
     }
 
     #[test]
-    fn test_http_routing_and_api_info() {
+    fn test_http_routing_and_api_info_single_file_targets() {
+        let tmp_path = std::env::temp_dir().join(format!(
+            "regza_control_test_creds_{}.yaml",
+            std::process::id()
+        ));
+        let mut creds_file = CredsFile::default();
+        creds_file.upsert_target(
+            "living".to_string(),
+            Creds {
+                host: "192.168.1.10".to_string(),
+                port: 4430,
+                user_id: "AA-BB-CC-DD-EE-01".to_string(),
+                password: "pw1".to_string(),
+            },
+            true,
+        );
+        creds_file.upsert_target(
+            "bedroom".to_string(),
+            Creds {
+                host: "192.168.1.11".to_string(),
+                port: 4430,
+                user_id: "AA-BB-CC-DD-EE-02".to_string(),
+                password: "pw2".to_string(),
+            },
+            false,
+        );
+        save_creds_file(&tmp_path, &creds_file).unwrap();
+
         let state = AppState {
-            explicit_creds: None,
+            explicit_creds: Some(tmp_path.clone()),
+            initial_target: Some("bedroom".to_string()),
             explicit_config: None,
             web_dir: None,
             default_lang: UiLang::En,
@@ -791,7 +698,6 @@ mod tests {
         let index_req = HttpRequest {
             method: "GET".into(),
             path: "/".into(),
-            query: HashMap::new(),
             body: Vec::new(),
         };
         let index_resp = route_request(&index_req, &state);
@@ -801,7 +707,6 @@ mod tests {
         let locale_req = HttpRequest {
             method: "GET".into(),
             path: "/locales/en.json".into(),
-            query: HashMap::new(),
             body: Vec::new(),
         };
         let locale_resp = route_request(&locale_req, &state);
@@ -811,13 +716,27 @@ mod tests {
         let info_req = HttpRequest {
             method: "GET".into(),
             path: "/api/info".into(),
-            query: HashMap::new(),
             body: Vec::new(),
         };
         let info_resp = route_request(&info_req, &state);
         assert_eq!(info_resp.status_code, 200);
         let parsed: Value = serde_json::from_slice(&info_resp.body).unwrap();
         assert_eq!(parsed.get("ok").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            parsed.get("default_target").and_then(Value::as_str),
+            Some("living")
+        );
+        assert_eq!(
+            parsed.get("active_target").and_then(Value::as_str),
+            Some("bedroom")
+        );
+        assert_eq!(
+            parsed
+                .get("targets")
+                .and_then(Value::as_array)
+                .map(|a| a.len()),
+            Some(2)
+        );
         assert!(parsed.get("keys").and_then(Value::as_object).is_some());
         assert_eq!(parsed.get("default_lang").and_then(Value::as_str), Some("en"));
         assert_eq!(
@@ -827,5 +746,7 @@ mod tests {
                 .map(|a| a.len()),
             Some(2)
         );
+
+        let _ = fs::remove_file(&tmp_path);
     }
 }
