@@ -1,5 +1,5 @@
-use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
-use anyhow::{bail, Context, Result};
+use aes::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
+use anyhow::{Context, Result, bail};
 use pbkdf2::pbkdf2_hmac;
 use rand::RngCore;
 use sha1::Sha1;
@@ -43,7 +43,7 @@ pub fn decrypt_password(pin: &str, salt: &str, encrypted_hex: &str) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aes::cipher::{block_padding::Pkcs7, BlockEncryptMut, KeyIvInit};
+    use aes::cipher::{BlockEncryptMut, KeyIvInit, block_padding::Pkcs7};
 
     type Aes128CbcEnc = cbc::Encryptor<aes::Aes128>;
 
@@ -65,8 +65,8 @@ mod tests {
         let mut key = [0u8; 16];
         pbkdf2_hmac::<Sha1>(pin.as_bytes(), salt.as_bytes(), 1331, &mut key);
         let iv = [0u8; 16];
-        let ciphertext = Aes128CbcEnc::new(&key.into(), &iv.into())
-            .encrypt_padded_vec_mut::<Pkcs7>(plaintext);
+        let ciphertext =
+            Aes128CbcEnc::new(&key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(plaintext);
 
         let encrypted_hex = hex::encode(ciphertext);
         let decrypted = decrypt_password(pin, salt, &encrypted_hex).unwrap();

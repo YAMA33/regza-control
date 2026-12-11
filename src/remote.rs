@@ -1,9 +1,9 @@
 use crate::config::{
-    format_url_host, load_creds_file, load_key_map, resolve_input_path, Creds,
-    DEFAULT_CONFIG_FILENAME, DEFAULT_CREDS_FILENAME,
+    Creds, DEFAULT_CONFIG_FILENAME, DEFAULT_CREDS_FILENAME, format_url_host, load_creds_file,
+    load_key_map, resolve_input_path,
 };
-use crate::http_client::{build_client, get_with_digest, DigestCredentials};
-use anyhow::{bail, Result};
+use crate::http_client::{DigestCredentials, build_client, get_with_digest};
+use anyhow::{Result, bail};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -27,17 +27,31 @@ pub fn print_usage(key_map: &HashMap<String, String>) {
     keys.sort_unstable();
 
     println!("Usage:");
-    println!("  regza_control pair [-t <target>] [--default] [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]");
+    println!(
+        "  regza_control pair [-t <target>] [--default] [-c <credentials-file>] [--host <host>] [--port <port>] [--user-id <id>]"
+    );
     println!("  regza_control target [list | default [<target>] | remove <target>]");
-    println!("  regza_control webui [-t <target>] [--bind <addr>] [--port <port>] [--open] [--lang <auto|ja|en>] [--web-dir <dir>]");
-    println!("  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] <command>");
-    println!("  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
+    println!(
+        "  regza_control webui [-t <target>] [--bind <addr>] [--port <port>] [--open] [--lang <auto|ja|en>] [--web-dir <dir>]"
+    );
+    println!(
+        "  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] <command>"
+    );
+    println!(
+        "  regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>"
+    );
     println!("  regza_control [-t <target>] [-c <credentials-file>] raw <key code, e.g. 40BF0F>");
-    println!("  regza_control [-t <target>] [-c <credentials-file>] get <v2 path, e.g. /v2/remote/support>");
+    println!(
+        "  regza_control [-t <target>] [-c <credentials-file>] get <v2 path, e.g. /v2/remote/support>"
+    );
     println!();
     println!("Options:");
-    println!("  -t, --target <NAME>  Target TV name in the credentials file (or REGZA_TARGET env var)");
-    println!("  -c, --creds <PATH>   Path to the credentials file (default: {DEFAULT_CREDS_FILENAME})");
+    println!(
+        "  -t, --target <NAME>  Target TV name in the credentials file (or REGZA_TARGET env var)"
+    );
+    println!(
+        "  -c, --creds <PATH>   Path to the credentials file (default: {DEFAULT_CREDS_FILENAME})"
+    );
     println!("  --config <PATH>      Path to the config file (default: {DEFAULT_CONFIG_FILENAME})");
     println!();
     println!(
@@ -110,7 +124,9 @@ pub fn run_remote(
         }
         RemoteAction::Hdmi(num) => {
             if !matches!(num.as_str(), "1" | "2" | "3" | "4") {
-                bail!("Usage: regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>");
+                bail!(
+                    "Usage: regza_control [-t <target>] [-c <credentials-file>] [--config <config-file>] hdmi <1-4>"
+                );
             }
             let key_map = load_key_map(&config_path)?;
             let hdmi_key = format!("hdmi{num}");

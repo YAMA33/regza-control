@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -43,10 +43,14 @@ pub struct CredsFile {
 
 impl CredsFile {
     pub fn effective_default_name(&self) -> Option<&str> {
-        if let Some(def) = self.default.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            if self.targets.contains_key(def) {
-                return Some(def);
-            }
+        if let Some(def) = self
+            .default
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            && self.targets.contains_key(def)
+        {
+            return Some(def);
         }
         if self.targets.len() == 1 {
             return self.targets.keys().next().map(String::as_str);
@@ -56,7 +60,9 @@ impl CredsFile {
 
     pub fn select_target(&self, requested: Option<&str>) -> Result<(&str, &Creds)> {
         if self.targets.is_empty() {
-            bail!("No paired TV targets found in credentials file. Run `regza_control pair` first.");
+            bail!(
+                "No paired TV targets found in credentials file. Run `regza_control pair` first."
+            );
         }
 
         if let Some(raw) = requested.map(str::trim).filter(|s| !s.is_empty()) {
@@ -71,7 +77,12 @@ impl CredsFile {
             );
         }
 
-        if let Some(def) = self.default.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(def) = self
+            .default
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if let Some((name, creds)) = self.targets.get_key_value(def) {
                 return Ok((name.as_str(), creds));
             }
@@ -253,8 +264,8 @@ pub fn load_creds_file(creds_path: &Path, is_default: bool) -> Result<CredsFile>
     }
     let content = fs::read_to_string(creds_path)
         .with_context(|| format!("Failed to read credentials file: {}", creds_path.display()))?;
-    let parsed: CredsFile =
-        serde_yaml::from_str(content.trim_start_matches('\u{feff}')).with_context(|| {
+    let parsed: CredsFile = serde_yaml::from_str(content.trim_start_matches('\u{feff}'))
+        .with_context(|| {
             format!(
                 "Invalid credentials format (expected a 'targets' mapping): {}",
                 creds_path.display()
@@ -271,15 +282,13 @@ pub fn load_creds_file_optional(creds_path: &Path) -> Result<CredsFile> {
 }
 
 pub fn save_creds_file(creds_path: &Path, creds_file: &CredsFile) -> Result<()> {
-    if let Some(parent) = creds_path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent).with_context(|| {
-                format!("Failed to create directory: {}", parent.display())
-            })?;
-        }
+    if let Some(parent) = creds_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
     }
-    let yaml =
-        serde_yaml::to_string(creds_file).context("Failed to serialize credentials YAML")?;
+    let yaml = serde_yaml::to_string(creds_file).context("Failed to serialize credentials YAML")?;
     fs::write(creds_path, yaml)
         .with_context(|| format!("Failed to write credentials file: {}", creds_path.display()))?;
     Ok(())

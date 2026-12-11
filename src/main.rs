@@ -8,13 +8,13 @@ mod target;
 
 use clap::{Args, Parser, Subcommand};
 use config::DEFAULT_PORT;
-use pair::{run_pair, PairOptions};
-use remote::{run_remote, show_usage, RemoteAction};
-use server::{run_serve, ServeOptions, UiLang};
+use pair::{PairOptions, run_pair};
+use remote::{RemoteAction, run_remote, show_usage};
+use server::{ServeOptions, UiLang, run_serve};
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use target::{run_target, TargetAction};
+use target::{TargetAction, run_target};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -361,7 +361,8 @@ mod tests {
             }))
         ));
 
-        let cli_def = Cli::try_parse_from(["regza_control", "target", "default", "living"]).unwrap();
+        let cli_def =
+            Cli::try_parse_from(["regza_control", "target", "default", "living"]).unwrap();
         match cli_def.command {
             Some(Commands::Target(TargetArgs {
                 action: Some(TargetSubcommand::Default { name }),

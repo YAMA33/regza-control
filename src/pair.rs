@@ -1,11 +1,10 @@
 use crate::config::{
-    format_url_host, load_creds_file_optional, normalize_host, resolve_input_path,
-    upsert_target_in_file, validate_target_name, Creds, DEFAULT_CREDS_FILENAME,
-    DEFAULT_TARGET_NAME,
+    Creds, DEFAULT_CREDS_FILENAME, DEFAULT_TARGET_NAME, format_url_host, load_creds_file_optional,
+    normalize_host, resolve_input_path, upsert_target_in_file, validate_target_name,
 };
 use crate::crypto::{decrypt_password, generate_user_id};
-use crate::http_client::{build_client, post_empty_with_digest, post_form, DigestCredentials};
-use anyhow::{bail, Context, Result};
+use crate::http_client::{DigestCredentials, build_client, post_empty_with_digest, post_form};
+use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use std::env;
 use std::io::{self, Write};
@@ -137,7 +136,11 @@ pub fn confirm_pairing(pending: &PendingPair, pin: &str) -> Result<Creds> {
 
 pub fn cancel_pairing(pending: &PendingPair) {
     if let Ok(client) = build_client(3) {
-        let _ = post_form(&client, &pending.cancel_url, &[("user_id", pending.user_id.as_str())]);
+        let _ = post_form(
+            &client,
+            &pending.cancel_url,
+            &[("user_id", pending.user_id.as_str())],
+        );
     }
 }
 
@@ -247,15 +250,14 @@ pub fn run_pair(opts: PairOptions) -> Result<()> {
         } else {
             trimmed.to_string()
         }
-    } else if let Some(env_uid) = env::var("REGZA_USER_ID").ok().filter(|s| !s.trim().is_empty()) {
+    } else if let Some(env_uid) = env::var("REGZA_USER_ID")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    {
         let entered = prompt_line(&format!(
             "Enter the user ID / MAC address (e.g. AA-BB-CC-DD-EE-01) [{env_uid}]: "
         ))?;
-        if entered.is_empty() {
-            env_uid
-        } else {
-            entered
-        }
+        if entered.is_empty() { env_uid } else { entered }
     } else {
         let entered = prompt_line(
             "Enter the user ID / MAC address (e.g. AA-BB-CC-DD-EE-01, leave blank for random): ",
@@ -273,18 +275,15 @@ pub fn run_pair(opts: PairOptions) -> Result<()> {
     let cancel_url = format!("{base_url}/v2/public/cancel_connection");
 
     // Register Ctrl+C handler to cancel the pairing request on the TV.
-    let cancel_state: Arc<Mutex<Option<(String, String)>>> = Arc::new(Mutex::new(Some((
-        cancel_url.clone(),
-        user_id.clone(),
-    ))));
+    let cancel_state: Arc<Mutex<Option<(String, String)>>> =
+        Arc::new(Mutex::new(Some((cancel_url.clone(), user_id.clone()))));
     let cancel_state_handler = Arc::clone(&cancel_state);
     let _ = ctrlc::set_handler(move || {
-        if let Ok(guard) = cancel_state_handler.lock() {
-            if let Some((url, uid)) = guard.as_ref() {
-                if let Ok(c) = build_client(3) {
-                    let _ = post_form(&c, url, &[("user_id", uid.as_str())]);
-                }
-            }
+        if let Ok(guard) = cancel_state_handler.lock()
+            && let Some((url, uid)) = guard.as_ref()
+            && let Ok(c) = build_client(3)
+        {
+            let _ = post_form(&c, url, &[("user_id", uid.as_str())]);
         }
         eprintln!("\nInterrupted. The connection request was cancelled.");
         std::process::exit(1);
@@ -331,7 +330,10 @@ pub fn run_pair(opts: PairOptions) -> Result<()> {
     );
     if !status_code.is_success() {
         println!("Headers: {headers_debug}");
-        bail!("confirm_connection failed with HTTP {}", status_code.as_u16());
+        bail!(
+            "confirm_connection failed with HTTP {}",
+            status_code.as_u16()
+        );
     }
 
     let cjson: Value =

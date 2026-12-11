@@ -1,6 +1,4 @@
-use crate::config::{
-    load_creds_file, resolve_input_path, save_creds_file, DEFAULT_CREDS_FILENAME,
-};
+use crate::config::{DEFAULT_CREDS_FILENAME, load_creds_file, resolve_input_path, save_creds_file};
 use anyhow::Result;
 use std::path::Path;
 
@@ -79,10 +77,7 @@ pub fn run_target(creds_arg: Option<&Path>, action: TargetAction) -> Result<()> 
             let trimmed = name.trim();
             let (_, default_changed) = file.remove_target(trimmed)?;
             save_creds_file(&creds_path, &file)?;
-            println!(
-                "Removed target '{trimmed}' from {}.",
-                creds_path.display()
-            );
+            println!("Removed target '{trimmed}' from {}.", creds_path.display());
             if let Some(new_default) = default_changed {
                 match new_default {
                     Some(next) => println!("Default target switched to '{next}'."),

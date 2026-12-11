@@ -1,13 +1,13 @@
 use crate::config::{
-    load_creds_file, load_key_map_or_embedded, resolve_input_path, Creds, DEFAULT_CREDS_FILENAME,
-    DEFAULT_PORT, DEFAULT_TARGET_NAME,
+    Creds, DEFAULT_CREDS_FILENAME, DEFAULT_PORT, DEFAULT_TARGET_NAME, load_creds_file,
+    load_key_map_or_embedded, resolve_input_path,
 };
-use crate::pair::{cancel_pairing, confirm_pairing, start_pairing, PendingPair};
+use crate::pair::{PendingPair, cancel_pairing, confirm_pairing, start_pairing};
 use crate::remote::{execute_key, execute_raw};
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -149,7 +149,10 @@ pub fn run_serve(opts: ServeOptions) -> Result<()> {
 
     println!("REGZA Web Remote is running at {local_url}");
     if opts.bind == "0.0.0.0" {
-        println!("Listening on all interfaces (port {}). Accessible from your LAN.", opts.port);
+        println!(
+            "Listening on all interfaces (port {}). Accessible from your LAN.",
+            opts.port
+        );
     }
     if let Some(dir) = &opts.web_dir {
         println!("Serving custom web assets from: {}", dir.display());
@@ -221,7 +224,7 @@ fn parse_http_request(stream: &mut TcpStream) -> Result<Option<HttpRequest>> {
         return Ok(None);
     }
 
-    let parts: Vec<&str> = request_line.trim_end().split_whitespace().collect();
+    let parts: Vec<&str> = request_line.split_whitespace().collect();
     if parts.len() < 2 {
         bail!("Malformed request line");
     }
@@ -238,10 +241,10 @@ fn parse_http_request(stream: &mut TcpStream) -> Result<Option<HttpRequest>> {
         if n == 0 || line == "\r\n" || line == "\n" {
             break;
         }
-        if let Some((name, value)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse::<usize>().unwrap_or(0);
-            }
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse::<usize>().unwrap_or(0);
         }
     }
 
@@ -273,12 +276,18 @@ fn write_http_response(stream: &mut TcpStream, resp: &HttpResponse) -> Result<()
 
 fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
     match (req.method.as_str(), req.path.as_str()) {
-        ("GET", "/") | ("GET", "/index.html") => {
-            serve_asset(state, "index.html", "text/html; charset=utf-8", EMBEDDED_INDEX_HTML)
-        }
-        ("GET", "/style.css") => {
-            serve_asset(state, "style.css", "text/css; charset=utf-8", EMBEDDED_STYLE_CSS)
-        }
+        ("GET", "/") | ("GET", "/index.html") => serve_asset(
+            state,
+            "index.html",
+            "text/html; charset=utf-8",
+            EMBEDDED_INDEX_HTML,
+        ),
+        ("GET", "/style.css") => serve_asset(
+            state,
+            "style.css",
+            "text/css; charset=utf-8",
+            EMBEDDED_STYLE_CSS,
+        ),
         ("GET", "/app.js") => serve_asset(
             state,
             "app.js",
@@ -302,9 +311,10 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         ("POST", "/api/pair/start") => handle_pair_start(req, state),
         ("POST", "/api/pair/confirm") => handle_pair_confirm(req, state),
         ("POST", "/api/pair/cancel") => handle_pair_cancel(state),
-        _ if req.path.starts_with("/api/") => {
-            HttpResponse::error(404, format!("Unknown API endpoint: {} {}", req.method, req.path))
-        }
+        _ if req.path.starts_with("/api/") => HttpResponse::error(
+            404,
+            format!("Unknown API endpoint: {} {}", req.method, req.path),
+        ),
         _ => HttpResponse::text(404, "text/plain; charset=utf-8", "404 Not Found"),
     }
 }
@@ -380,7 +390,12 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
         Err(err) => return HttpResponse::error(400, format!("{err:#}")),
     };
 
-    if let Some(raw_code) = payload.raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(raw_code) = payload
+        .raw
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         return match execute_raw(&target.creds, raw_code) {
             Ok(resp) => HttpResponse::json(
                 200,
@@ -396,7 +411,12 @@ fn handle_api_key(req: &HttpRequest, state: &AppState) -> HttpResponse {
         };
     }
 
-    let Some(key_name) = payload.key.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+    let Some(key_name) = payload
+        .key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
         return HttpResponse::error(400, "Either 'key' or 'raw' must be provided.");
     };
 
@@ -445,10 +465,10 @@ fn handle_pair_start(req: &HttpRequest, state: &AppState) -> HttpResponse {
     let creds_path = resolve_creds_path(state.explicit_creds.as_deref());
 
     // Cancel any existing pending pairing session first.
-    if let Ok(mut guard) = state.pending_pair.lock() {
-        if let Some(prev) = guard.take() {
-            cancel_pairing(&prev);
-        }
+    if let Ok(mut guard) = state.pending_pair.lock()
+        && let Some(prev) = guard.take()
+    {
+        cancel_pairing(&prev);
     }
 
     let port = payload.port.unwrap_or(DEFAULT_PORT);
@@ -517,10 +537,10 @@ fn handle_pair_confirm(req: &HttpRequest, state: &AppState) -> HttpResponse {
 }
 
 fn handle_pair_cancel(state: &AppState) -> HttpResponse {
-    if let Ok(mut guard) = state.pending_pair.lock() {
-        if let Some(pending) = guard.take() {
-            cancel_pairing(&pending);
-        }
+    if let Ok(mut guard) = state.pending_pair.lock()
+        && let Some(pending) = guard.take()
+    {
+        cancel_pairing(&pending);
     }
     HttpResponse::json(200, &json!({ "ok": true }))
 }
@@ -558,7 +578,10 @@ fn load_targets(explicit_creds: Option<&Path>) -> Result<(Vec<TargetInfo>, Optio
     Ok((targets, default_target))
 }
 
-fn select_target(explicit_creds: Option<&Path>, requested_name: Option<&str>) -> Result<TargetInfo> {
+fn select_target(
+    explicit_creds: Option<&Path>,
+    requested_name: Option<&str>,
+) -> Result<TargetInfo> {
     let creds_path = resolve_creds_path(explicit_creds);
     if !creds_path.exists() {
         bail!("No paired TV credentials found. Use the Pair button to pair a REGZA TV first.");
@@ -620,7 +643,7 @@ fn hex_val(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{save_creds_file, CredsFile};
+    use crate::config::{CredsFile, save_creds_file};
     use std::collections::{HashMap, HashSet};
 
     #[test]
@@ -635,7 +658,10 @@ mod tests {
             serde_json::from_str(EMBEDDED_LOCALE_EN).expect("en.json should be valid JSON");
         let ja_keys: HashSet<&String> = ja.keys().collect();
         let en_keys: HashSet<&String> = en.keys().collect();
-        assert_eq!(ja_keys, en_keys, "ja.json and en.json must have identical keys");
+        assert_eq!(
+            ja_keys, en_keys,
+            "ja.json and en.json must have identical keys"
+        );
 
         for attr in [
             "data-i18n=\"",
@@ -738,7 +764,10 @@ mod tests {
             Some(2)
         );
         assert!(parsed.get("keys").and_then(Value::as_object).is_some());
-        assert_eq!(parsed.get("default_lang").and_then(Value::as_str), Some("en"));
+        assert_eq!(
+            parsed.get("default_lang").and_then(Value::as_str),
+            Some("en")
+        );
         assert_eq!(
             parsed
                 .get("available_langs")

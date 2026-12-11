@@ -83,13 +83,8 @@ fn request_with_digest(
         _ => HttpMethod::GET,
     };
 
-    let context = AuthContext::new_with_method(
-        auth.user_id,
-        auth.password,
-        uri,
-        body,
-        digest_method,
-    );
+    let context =
+        AuthContext::new_with_method(auth.user_id, auth.password, uri, body, digest_method);
 
     let answer = prompt
         .respond(&context)
