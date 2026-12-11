@@ -2,9 +2,9 @@
 
 [English](README.md) | **日本語**
 
-![regza-control - Smart TV Control](top_image.jpeg)
+![regza-control - Smart TV Control](docs/images/top_image.jpeg)
 
-REGZA テレビ（HTTPS / ポート 4430・HTTP Digest 認証）とペアリングし、リモコンキー送信や API 照会を行う Rust 製単一バイナリ CLI ツールです。
+REGZA テレビ（HTTPS / ポート 4430・HTTP Digest 認証）とペアリングし、リモコンキー送信や API 照会を行う Rust 製単一バイナリツールです。CLI 操作だけでなくバイナリ内蔵の Web GUI リモコンも備えており、REGZA を PC モニター替わりに使う際など、PC からリモートで REGZA を制御するのに最適です。
 
 ## 必要環境
 
@@ -69,6 +69,8 @@ regza_control pair --host regza.local
 
 | オプション | 説明 | デフォルト |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | 登録するターゲット名（例: `living`、`bedroom`） | 環境変数 `REGZA_TARGET`、または対話入力（空欄で `default`） |
+| `--default` | ペアリングしたターゲットをデフォルトに設定する | 初回登録時は自動でデフォルト設定 |
 | `--host <HOST>` | テレビの IP アドレスまたはホスト名 | 環境変数 `REGZA_HOST` / `REGZA_IP`、または対話入力 |
 | `--port <PORT>` | テレビの HTTPS API ポート番号 | `4430`（または環境変数 `REGZA_PORT`） |
 | `--user-id <USER_ID>` | ペアリング用ユーザー ID（**ハイフン区切りの MAC アドレス形式を指定**、例: `AA-BB-CC-DD-EE-01`） | 環境変数 `REGZA_USER_ID`、または対話入力（空欄でランダム生成） |
@@ -78,7 +80,7 @@ regza_control pair --host regza.local
 全オプションを指定する例:
 
 ```bash
-regza_control pair --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
+regza_control pair -t living --default --host 192.168.1.10 --port 4430 --user-id AA-BB-CC-DD-EE-01 -c regza_creds.yaml
 ```
 
 ### 2. リモコン操作・API 照会
@@ -107,24 +109,74 @@ regza_control get /v2/remote/support
 regza_control
 ```
 
-### 3. 複数の REGZA を切り替えて操作する
+### 3. 複数の REGZA を切り替えて操作・管理する
 
-複数の REGZA テレビを操作する場合は、ペアリング時に `-c`（または `--creds`）オプションでテレビごとに別々のクレデンシャル定義ファイルを作成し、操作時に `-c` でファイルを指定して切り替えます。
+複数の REGZA テレビの認証情報は単一の `regza_creds.yaml` 内にターゲット名ごとにまとめて保存できます。ペアリング時に `-t`（または `--target`）で名前を付けて登録し、操作時に `-t`（または環境変数 `REGZA_TARGET`）で切り替えます。
 
 ```bash
-# テレビごとに別のクレデンシャルファイルを作成してペアリング
-regza_control pair --host 192.168.1.10 -c living.yaml
-regza_control pair --host 192.168.1.11 -c bedroom.yaml
+# ターゲット名を付けて複数のテレビを regza_creds.yaml に登録
+regza_control pair -t living --host 192.168.1.10
+regza_control pair -t bedroom --host 192.168.1.11
 
-# -c オプションで操作対象のテレビを切り替え
-regza_control -c living.yaml power
-regza_control -c bedroom.yaml vol_up
+# -t オプションで操作対象のテレビを切り替え（省略時はデフォルトを使用）
+regza_control power
+regza_control -t living power
+regza_control -t bedroom vol_up
+
+# 登録済みターゲットの一覧表示（* がデフォルト）
+regza_control target list
+
+# デフォルトターゲットの確認・切り替え
+regza_control target default
+regza_control target default bedroom
+
+# ターゲットの削除
+regza_control target remove bedroom
 ```
+
+#### `target` サブコマンド一覧
+
+| コマンド | エイリアス | 説明 |
+| :--- | :--- | :--- |
+| `regza_control target list` | `ls`（省略可） | 登録済みターゲットの一覧を表示 |
+| `regza_control target default [<NAME>]` | `use` | デフォルトターゲットを表示・切り替え |
+| `regza_control target remove <NAME>` | `rm`, `delete` | 指定したターゲットを認証ファイルから削除 |
+
+### 4. Web GUI リモコン（バイナリ内蔵）
+
+HTML/CSS/JS がバイナリに内蔵されているため、追加ファイルなしでブラウザから実物に近いリモコンレイアウトでの操作・ペアリング・複数テレビの切り替え・日本語/英語の言語切り替え（ブラウザの `localStorage` に記憶）ができます。`regza_config.yaml` に追加・削除したキーも自動で UI に反映されます（画面右上の「↻ 再読込」で即時反映）。
+
+![REGZA Web リモコン（日本語 UI）](docs/images/webui_ja.png)
+
+```bash
+# ローカルで Web GUI を起動し、ブラウザを自動で開く
+regza_control webui --open
+
+# ポートを指定して起動
+regza_control webui --port 8080
+
+# 同じ LAN 内のスマホ・タブレットからもアクセス可能にする
+regza_control webui --bind 0.0.0.0 --port 8080
+
+# Web UI のデフォルト言語を指定して起動（auto / ja / en）
+regza_control webui --lang en
+```
+
+#### `webui` コマンドのオプション一覧
+
+| オプション | 説明 | デフォルト |
+| :--- | :--- | :--- |
+| `--bind <ADDR>` | バインドするアドレス（LAN 公開時は `0.0.0.0`） | `127.0.0.1` |
+| `-p, --port <PORT>` | 待ち受けポート番号 | `8080` |
+| `--open` | 起動時に既定のブラウザで Web UI を開く | 無効 |
+| `--lang <LANG>` | Web UI のデフォルト言語（`auto` / `ja` / `en`）。画面上の言語切替（`localStorage` に保存）や `?lang=` クエリが優先されます | `auto` |
+| `--web-dir <DIR>` | 内蔵 UI の代わりに外部ディレクトリの HTML/CSS/JS を配信 | 内蔵アセットを使用 |
 
 ### 共通オプション一覧
 
 | オプション | 説明 | デフォルト |
 | :--- | :--- | :--- |
+| `-t, --target <NAME>` | 操作・登録対象のターゲット名（環境変数 `REGZA_TARGET` でも指定可） | `regza_creds.yaml` の `default` |
 | `-c, --creds <PATH>` | 認証情報ファイルのパス | `regza_creds.yaml` |
 | `--config <PATH>` | キーマップ定義ファイルのパス | `regza_config.yaml` |
 | `-h, --help` | ヘルプを表示 | — |
@@ -274,10 +326,10 @@ HTTPS（ポート `4430`）・ペアリング時の暗号処理（PBKDF2-HMAC-SH
 ## ファイル構成
 
 - `src/` — Rust ソースコード
-- `docs/` — 通信プロトコル仕様ドキュメント（`protocol.ja.md` / `protocol.md`）
+- `web/` — バイナリ内蔵 Web GUI アセット（`index.html`・`style.css`・`app.js`・`locales/`）
+- `docs/` — 通信プロトコル仕様ドキュメント（`protocol.ja.md` / `protocol.md`）および README 用画像（`images/`）
 - `regza_config.yaml` — リモコンキー名とコードの対応表
 - `regza_creds.yaml` — ペアリングで生成される認証情報（`.gitignore` 対象）
-- `regza_pair.py` / `regza_remote.py` — 移植元の Python スクリプト
 
 ## ライセンス
 

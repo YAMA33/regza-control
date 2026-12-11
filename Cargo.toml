@@ -1,9 +1,9 @@
 [package]
 name = "regza_control"
-version = "1.0.0"
-edition = "2021"
+version = "1.1.0"
+edition = "2024"
 license = "MIT"
-description = "CLI tool to pair with and control a REGZA TV over HTTPS"
+description = "CLI and built-in Web GUI tool to pair with and control a REGZA TV over HTTPS"
 
 [[bin]]
 name = "regza_control"
